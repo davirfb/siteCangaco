@@ -4,7 +4,7 @@ import { api } from './api.js'
 
 // Chave pública "Web Push" do Firebase (Configurações do projeto → Cloud Messaging → Certificados push da Web).
 // É pública por natureza: pode ficar no código.
-const VAPID_KEY = import.meta.env.VITE_FCM_VAPID_KEY || ''
+const VAPID_KEY = import.meta.env.VITE_FCM_VAPID_KEY || 'BAWvUBfLs1jjXJdmCbktIaxvzKC5CIx0Qg9tr0g7OEK1msoRphHCXn-O4jDcG3htCGRst1N-r27H2CELBj_ya0I'
 const CHAVE_TOKEN = 'notificacoes:token'
 
 export const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
