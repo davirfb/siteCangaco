@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import Modal from '../../components/Modal.jsx'
 import {
   suporte, ativadoNesteAparelho, ativarNotificacoes, desativarNotificacoes, testarNotificacao, ehIOS,
 } from '../../lib/notificacoes.js'
@@ -25,7 +26,7 @@ export default function BotaoNotificacoes({ showToast }) {
       } else {
         await ativarNotificacoes()
         setAtivo(true)
-        await testarNotificacao().catch(() => {})
+        await testarNotificacao().catch(err => console.warn('notificação de teste', err))
         showToast('Notificações ativadas! Você deve receber uma de teste.')
       }
     } catch (err) { showToast(err.message, 'error') }
@@ -40,12 +41,7 @@ export default function BotaoNotificacoes({ showToast }) {
       </button>
 
       {aberto && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60" onClick={e => { if (e.target === e.currentTarget) setAberto(false) }}>
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md text-text-dark">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-              <h3 className="text-lg font-bold">Notificações</h3>
-              <button onClick={() => setAberto(false)} className="text-gray-400 hover:text-primary cursor-pointer bg-transparent border-none p-1"><i className="fas fa-times text-xl"></i></button>
-            </div>
+        <Modal titulo={'Notificações'} onClose={() => setAberto(false)} largura="max-w-md">
             <div className="p-5 flex flex-col gap-4 text-sm">
               {estado === 'ios-instalar' ? (
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-blue-900">
@@ -88,8 +84,7 @@ export default function BotaoNotificacoes({ showToast }) {
                 </>
               )}
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   )

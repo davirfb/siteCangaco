@@ -1,3 +1,4 @@
+import { brl, semAcento } from '../../../shared/formato.js'
 import { useState } from 'react'
 import { api } from '../../lib/api.js'
 
@@ -7,8 +8,6 @@ export async function carregarProdutosBling(forcar = false) {
   if (!cacheProdutos || forcar) cacheProdutos = (await api('/pedidos?recurso=produtosBling')).produtos
   return cacheProdutos
 }
-
-const semAcento = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 // Escolhe o produto do Bling correspondente a um produto do Catálogo
 export default function VinculoBling({ valor, onChange, inputCls }) {
@@ -66,7 +65,7 @@ export default function VinculoBling({ valor, onChange, inputCls }) {
                         onClick={() => { onChange({ id: p.id, nome: p.nome }); setAberto(false); setBusca('') }}
                         className={`w-full text-left px-2 py-2 hover:bg-orange-50 cursor-pointer bg-transparent border-none flex justify-between gap-3 ${valor?.id === p.id ? 'bg-green-50' : ''}`}>
                   <span className="text-sm text-text-dark">{p.nome}{p.codigo && <span className="text-gray-400"> · {p.codigo}</span>}</span>
-                  <span className="text-xs text-gray-400 shrink-0">R$ {Number(p.preco).toFixed(2).replace('.', ',')}</span>
+                  <span className="text-xs text-gray-400 shrink-0">{brl(p.preco)}</span>
                 </button>
               ))}
             </div>

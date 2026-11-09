@@ -1,22 +1,22 @@
 import { useEffect, useState } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { obterCatalogo } from '../lib/catalogo.js'
 import Navbar    from '../components/Navbar.jsx'
 import Footer    from '../components/Footer.jsx'
 import BackToTop from '../components/BackToTop.jsx'
 import { useCart } from '../components/context/CartContext.jsx'
-
-const WHATSAPP = '5561993779722'
+import { brl } from '../../shared/formato.js'
+import { WHATSAPP_SITE, linkWhatsApp } from '../lib/contato.js'
 
 export default function ProdutoDetalhe() {
   const { id } = useParams()
-  const navigate = useNavigate()
   const { adicionar } = useCart()
 
   const [produto,    setProduto]   = useState(null)
   const [loading,    setLoading]   = useState(true)
   const [quantidade, setQtd]       = useState(1)
   const [adicionado, setAdicionado] = useState(false)
+  const [erro,       setErro]      = useState('')
 
   useEffect(() => {
     async function load() {
@@ -24,16 +24,16 @@ export default function ProdutoDetalhe() {
         // O catálogo só traz produtos visíveis no site
         const { produtos } = await obterCatalogo()
         const p = produtos.find(x => x.id === id)
-        if (!p) { navigate('/produtos', { replace: true }); return }
+        if (!p) { setErro('Este produto não está mais disponível no site.'); return }
         setProduto(p)
       } catch {
-        navigate('/produtos', { replace: true })
+        setErro('Não foi possível carregar o produto agora. Verifique a internet e tente de novo em instantes.')
       } finally {
         setLoading(false)
       }
     }
     load()
-  }, [id, navigate])
+  }, [id])
 
   function handleAdicionar() {
     adicionar(produto, quantidade)
@@ -51,11 +51,20 @@ export default function ProdutoDetalhe() {
     </>
   )
 
-  if (!produto) return null
+  if (erro || !produto) return (
+    <>
+      <Navbar />
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 text-center px-4" role="alert">
+        <i className="fas fa-box-open text-5xl text-gray-300"></i>
+        <p className="text-text-dark">{erro || 'Produto não encontrado.'}</p>
+        <Link to="/produtos" className="text-primary font-semibold hover:underline">← Ver todos os produtos</Link>
+      </div>
+      <Footer />
+    </>
+  )
 
-  const preco    = Number(produto.preco).toFixed(2).replace('.', ',')
   const img      = produto.imagem || '/img/logocacto.svg'
-  const atacadoMsg = encodeURIComponent(`Olá! Gostaria de saber mais sobre os preços de atacado de ${produto.nome}.`)
+  const linkAtacado = linkWhatsApp(WHATSAPP_SITE, `Olá! Gostaria de saber mais sobre os preços de atacado de ${produto.nome}.`)
 
   return (
     <>
@@ -97,7 +106,7 @@ export default function ProdutoDetalhe() {
               </div>
 
               <div>
-                <p className="text-primary font-bold text-4xl">R$ {preco}</p>
+                <p className="text-primary font-bold text-4xl">{brl(produto.preco)}</p>
                 {produto.precoAtualizadoEm && (
                   <p className="text-xs text-gray-400 mt-1">
                     <i className="fas fa-clock mr-1"></i>
@@ -120,7 +129,7 @@ export default function ProdutoDetalhe() {
                   >−</button>
                   <span className="w-10 text-center text-xl font-semibold">{quantidade}</span>
                   <button
-                    onClick={() => setQtd(q => q + 1)}
+                    onClick={() => setQtd(q => Math.min(q + 1, 9999))}
                     className="w-10 h-10 rounded-full border-2 border-gray-200 text-text-dark hover:border-primary hover:text-primary transition-colors flex items-center justify-center cursor-pointer bg-white text-lg font-bold"
                   >+</button>
                 </div>
@@ -148,8 +157,6 @@ export default function ProdutoDetalhe() {
                   <div className="flex flex-col gap-2 mb-4">
                     {produto.atacado.map((tier, i) => {
                       const desconto  = Math.round((1 - tier.preco / Number(produto.preco)) * 100)
-                      const precoFmt  = Number(tier.preco).toFixed(2).replace('.', ',')
-                      const totalFmt  = (Number(tier.preco) * tier.qtdMinima).toFixed(2).replace('.', ',')
                       return (
                         <div key={i} className="flex items-center justify-between bg-white rounded-xl px-4 py-3 shadow-sm gap-3 flex-wrap">
                           <div>
@@ -157,11 +164,11 @@ export default function ProdutoDetalhe() {
                               A partir de {tier.qtdMinima} un.
                             </span>
                             <span className="text-gray-400 text-xs">
-                              Total mín.: R$ {totalFmt}
+                              Total mín.: {brl(tier.preco * tier.qtdMinima)}
                             </span>
                           </div>
                           <div className="flex items-center gap-3">
-                            <span className="text-primary font-bold text-lg">R$ {precoFmt}/un.</span>
+                            <span className="text-primary font-bold text-lg">{brl(tier.preco)}/un.</span>
                             <span className="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full">
                               -{desconto}%
                             </span>
@@ -180,7 +187,7 @@ export default function ProdutoDetalhe() {
                     })}
                   </div>
                   <a
-                    href={`https://wa.me/${WHATSAPP}?text=${atacadoMsg}`}
+                    href={linkAtacado}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 bg-whatsapp text-white px-5 py-2.5 rounded-full font-semibold text-sm hover:bg-whatsapp-dark transition-colors"

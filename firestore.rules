@@ -1,0 +1,41 @@
+rules_version = '2';
+
+// Regras do Firestore do site Cangaço.
+// O servidor (api/, Firebase Admin) ignora estas regras. Elas valem só para o navegador.
+// O navegador acessa direto apenas "produtos" e "slider" (painel admin); o site público
+// lê o catálogo por /api/catalogo. Todo o resto (clientes, pedidos, tokens do Bling...) é
+// só do servidor e fica fechado aqui.
+//
+// Publicar: Firebase Console → Firestore → Regras (colar este arquivo), ou
+//   npx firebase-tools deploy --only firestore:rules,storage --project admcangaco-dc5f9
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Mesma lista de shared/admins.js: ao mudar uma, mude a outra.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          'lilifortes@gmail.com',
+          'empresacangaco@gmail.com',
+          'luizcarlosribeirobezerra24@gmail.com',
+          'lilirochafortesbezerra@gmail.com',
+          'rochatiago2000@gmail.com',
+          'davirochafortesbezerra@gmail.com'
+        ];
+    }
+
+    match /produtos/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    match /slider/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    // Qualquer outra coleção: fechada para o navegador
+    match /{documento=**} {
+      allow read, write: if false;
+    }
+  }
+}

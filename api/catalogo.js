@@ -1,4 +1,5 @@
 import { adminDb } from './_lib/firebaseAdmin.js'
+import { visivelNoSite } from '../shared/regras.js'
 
 // Catálogo público (produtos visíveis + slider) servido com cache na Vercel:
 // o Firestore é lido no máximo uma vez a cada poucos minutos, não importa quantos visitantes.
@@ -14,10 +15,10 @@ export default async function handler(req, res) {
       adminDb.collection('slider').get(),
     ])
 
-    // Só o que o site mostra (mesma regra de src/utils/produtos.js) e só campos públicos
+    // Só o que o site mostra e só campos públicos
     const produtos = produtosSnap.docs
       .map(d => ({ id: d.id, ...d.data() }))
-      .filter(p => p.ativo !== false && p.exibirNoSite !== false)
+      .filter(visivelNoSite)
       .map(p => ({
         id:                p.id,
         nome:              p.nome ?? '',

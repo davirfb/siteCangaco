@@ -14,13 +14,13 @@ function ler(nome) {
   try {
     const salvo = JSON.parse(localStorage.getItem(PREFIXO + nome))
     if (salvo) return (memoria[nome] = salvo)
-  } catch {}
+  } catch { /* cópia guardada ilegível ou armazenamento bloqueado: busca de novo */ }
   return null
 }
 
 function gravar(nome, cache) {
   memoria[nome] = cache
-  try { localStorage.setItem(PREFIXO + nome, JSON.stringify(cache)) } catch {}
+  try { localStorage.setItem(PREFIXO + nome, JSON.stringify(cache)) } catch { /* armazenamento cheio: a cópia fica só na memória */ }
 }
 
 // Sem conexão ou servidor fora: usa o que já está guardado (se houver)
@@ -73,5 +73,5 @@ export function limparCacheDados() {
   Object.keys(memoria).forEach(k => delete memoria[k])
   try {
     Object.keys(localStorage).filter(k => k.startsWith(PREFIXO)).forEach(k => localStorage.removeItem(k))
-  } catch {}
+  } catch { /* armazenamento bloqueado: nada a apagar */ }
 }

@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import AvisoManutencao from './components/AvisoManutencao.jsx'
+import ErroInesperado  from './components/ErroInesperado.jsx'
 import { CartProvider } from './components/context/CartContext.jsx'
 import Cart            from './components/Cart.jsx'
 import Home            from './pages/Home.jsx'
 import Produtos        from './pages/Produtos.jsx'
 import ProdutoDetalhe  from './pages/ProdutoDetalhe.jsx'
 import Contato         from './pages/Contato.jsx'
-import AdminLogin      from './pages/admin/Login.jsx'
-import Dashboard       from './pages/admin/Dashboard.jsx'
 
 // Mostra a faixa de manutenção quando qualquer parte do site avisa (evento "cangaco:manutencao")
 function FaixaManutencao() {
@@ -21,21 +20,37 @@ function FaixaManutencao() {
   return ativa ? <AvisoManutencao /> : null
 }
 
+// O painel só é baixado por quem abre /admin: o site público fica bem mais leve
+const AdminLogin = lazy(() => import('./pages/admin/Login.jsx'))
+const Dashboard  = lazy(() => import('./pages/admin/Dashboard.jsx'))
+
+function Carregando() {
+  return (
+    <div className="min-h-screen flex items-center justify-center text-primary">
+      <i className="fas fa-spinner fa-spin text-3xl" aria-label="Carregando"></i>
+    </div>
+  )
+}
+
 export default function App() {
   return (
-    <CartProvider>
-      <BrowserRouter>
-        <FaixaManutencao />
-        <Cart />
-        <Routes>
-          <Route path="/"                element={<Home />} />
-          <Route path="/produtos"        element={<Produtos />} />
-          <Route path="/produtos/:id"    element={<ProdutoDetalhe />} />
-          <Route path="/contato"         element={<Contato />} />
-          <Route path="/admin"           element={<AdminLogin />} />
-          <Route path="/admin/dashboard" element={<Dashboard />} />
-        </Routes>
-      </BrowserRouter>
-    </CartProvider>
+    <ErroInesperado>
+      <CartProvider>
+        <BrowserRouter>
+          <FaixaManutencao />
+          <Cart />
+          <Suspense fallback={<Carregando />}>
+            <Routes>
+              <Route path="/"                element={<Home />} />
+              <Route path="/produtos"        element={<Produtos />} />
+              <Route path="/produtos/:id"    element={<ProdutoDetalhe />} />
+              <Route path="/contato"         element={<Contato />} />
+              <Route path="/admin"           element={<AdminLogin />} />
+              <Route path="/admin/dashboard" element={<Dashboard />} />
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </CartProvider>
+    </ErroInesperado>
   )
 }

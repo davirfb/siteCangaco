@@ -1,4 +1,4 @@
-import { avisarManutencao } from './api.js'
+import { avisarManutencao } from './manutencao.js'
 
 // Catálogo público vindo de /api/catalogo (com cache na Vercel), uma vez por página aberta
 let pedido = null

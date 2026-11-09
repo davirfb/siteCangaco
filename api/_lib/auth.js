@@ -1,14 +1,5 @@
 import { adminAuth } from './firebaseAdmin.js'
-
-// Mesma lista das Regras do Firestore (função isAdmin). Ao mudar uma, mude a outra.
-export const ADMINS = [
-  'lilifortes@gmail.com',
-  'empresacangaco@gmail.com',
-  'luizcarlosribeirobezerra24@gmail.com',
-  'lilirochafortesbezerra@gmail.com',
-  'rochatiago2000@gmail.com',
-  'davirochafortesbezerra@gmail.com',
-]
+import { ehEmailAdmin } from '../../shared/admins.js'
 
 export const MSG_MANUTENCAO = 'Sistema em manutenção. Tente novamente em alguns minutos.'
 
@@ -32,8 +23,12 @@ export async function exigirAdmin(req) {
   try { usuario = await adminAuth.verifyIdToken(idToken) }
   catch { throw new HttpError(401, 'Sessão inválida. Entre novamente.') }
 
-  if (!usuario.email || !ADMINS.includes(usuario.email.toLowerCase())) {
+  if (!ehEmailAdmin(usuario.email)) {
     throw new HttpError(403, 'Acesso restrito aos administradores.')
+  }
+  // Sem esta conferência, alguém poderia criar uma conta com o e-mail de um admin (sem ter acesso a ele)
+  if (usuario.email_verified !== true) {
+    throw new HttpError(403, 'Confirme seu e-mail pelo link que enviamos e entre de novo.')
   }
   return usuario
 }
@@ -52,9 +47,19 @@ export function rota(metodos, handler) {
         console.error(err)
         return res.status(503).json({ erro: MSG_MANUTENCAO, manutencao: true })
       }
-      const status = err.status || 500
+      // Só erros criados por nós (HttpError) têm mensagem pensada para o usuário.
+      // Qualquer outro (bug, SDK, Firestore) fica no log e o usuário vê uma mensagem genérica.
+      const nosso = err instanceof HttpError
+      const status = nosso ? err.status : 500
       if (status >= 500) console.error(err)
-      res.status(status).json({ erro: err.message || 'Erro interno.', ...(err.excluido && { excluido: true }) })
+      res.status(status).json({
+        // Dados extras que a tela precisa para decidir (só de erros nossos); vêm antes para nunca trocar a mensagem
+        ...(nosso && err.extras),
+        erro: nosso ? err.message : 'Erro interno. Tente novamente; se continuar, avise o suporte.',
+        ...(err.excluido && { excluido: true }),
+        ...(err.emAndamento && { emAndamento: true }),
+        ...(err.incerto && { incerto: true }),
+      })
     }
   }
 }

@@ -1,0 +1,10 @@
+rules_version = '2';
+
+// O site não usa o Firebase Storage (as imagens vão para o Cloudinary): tudo fechado.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{arquivo=**} {
+      allow read, write: if false;
+    }
+  }
+}

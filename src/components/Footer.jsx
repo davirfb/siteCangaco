@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { WHATSAPP_SITE, linkWhatsApp } from "../lib/contato.js";
 
 export default function Footer() {
   return (
@@ -65,7 +66,7 @@ export default function Footer() {
                 <i className="fas fa-envelope"></i>
               </a>
               <a
-                href="https://wa.me/5561993779722"
+                href={linkWhatsApp(WHATSAPP_SITE)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-accent hover:-translate-y-1 transition-all"

@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
 import { api } from '../../lib/api.js'
 import { obterClientes, obterPedidos } from '../../lib/dados.js'
-import { useRascunho } from '../../hooks/useRascunho.js'
+import { useRascunho, gravarRascunho } from '../../hooks/useRascunho.js'
 import { nomeExibicao, destaquesDoCliente } from '../../lib/clientes.js'
+import { brl } from '../../../shared/formato.js'
+import { useEvento } from '../../hooks/useEvento.js'
 
-const brl = v => `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`
 const DIAS  = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
@@ -38,14 +39,13 @@ export default function SecaoInicio({ showToast, irPara }) {
   }
 
   // Algum pedido foi excluído no Bling: recarrega (ele vem marcado e sai da lista)
+  const recarregar = useEvento(() => { carregar().catch(err => showToast(err.message, 'error')) })
   useEffect(() => {
-    const recarregar = () => { carregar().catch(() => {}) }
     window.addEventListener('cangaco:pedidosMudaram', recarregar)
     return () => window.removeEventListener('cangaco:pedidosMudaram', recarregar)
-  }, [])
+  }, [recarregar])
 
-  useEffect(() => {
-    (async () => {
+  const carregarAoAbrir = useEvento(async () => {
       try {
         const [r] = await Promise.all([
           carregar(),
@@ -58,8 +58,8 @@ export default function SecaoInicio({ showToast, irPara }) {
           await carregar()
         }
       } catch (err) { showToast(err.message, 'error'); setCarregando(false) }
-    })()
-  }, [])
+  })
+  useEffect(() => { carregarAoAbrir() }, [carregarAoAbrir])
 
   function info(p) {
     const c = clientes.find(x => x.id === p.cliente?.id)
@@ -68,7 +68,7 @@ export default function SecaoInicio({ showToast, irPara }) {
   }
 
   function abrir(p) {
-    try { localStorage.setItem('admin:pedidos:detalhe', JSON.stringify(p.id)) } catch {}
+    gravarRascunho('admin:pedidos:detalhe', p.id)
     irPara('listaPedidos')
   }
 

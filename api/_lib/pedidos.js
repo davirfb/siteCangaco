@@ -4,6 +4,8 @@ import { blingFetch } from './bling.js'
 import { HttpError } from './auth.js'
 import { impressao } from './clientes.js'
 import { avisarUmaVez } from './notificar.js'
+import { esperar, semAcento, soDigitos, DIA_MS } from '../../shared/formato.js'
+import { NOTA_SITUACAO, notaAutorizada } from '../../shared/regras.js'
 
 // Marca nos pedidos criados pelo site (observação interna no Bling): o webhook não avisa de novo
 export const MARCA_SITE = 'Criado pelo site Cangaço'
@@ -16,20 +18,12 @@ const situacoesDoc  = () => adminDb.collection('integracoes').doc('situacoesVend
 // "Impressão digital" de cada pedido já gravado: a sincronização só grava o que mudou
 const hashDoc       = () => adminDb.collection('integracoes').doc('pedidosHash')
 
-export const esperar = ms => new Promise(r => setTimeout(r, ms))
-
-export const NOTA_SITUACAO = {
-  1: 'Pendente', 2: 'Cancelada', 3: 'Aguardando recibo', 4: 'Rejeitada', 5: 'Autorizada',
-  6: 'Emitida DANFE', 7: 'Registrada', 8: 'Aguardando protocolo', 9: 'Denegada', 10: 'Consulta situação', 11: 'Bloqueada',
-}
-export const notaAutorizada = codigo => [5, 6, 7].includes(Number(codigo))
-
-const semAcento = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export { esperar, NOTA_SITUACAO, notaAutorizada }
 
 // Situações do módulo Vendas no Bling (ids variam por conta). Guardadas por 1 dia.
 export async function situacoesVendas(forcar = false) {
   const cache = (await situacoesDoc().get()).data()
-  if (!forcar && cache?.lista?.length && Date.now() - cache.em < 86400000) return cache.lista
+  if (!forcar && cache?.lista?.length && Date.now() - cache.em < DIA_MS) return cache.lista
 
   let lista
   try {
@@ -62,6 +56,8 @@ const SITUACOES_PADRAO = [
 export function classificar(nome) {
   const n = semAcento(nome)
   if (n.includes('cancel')) return 'cancelado'
+  // "Não atendido" / "Nao atendido" (situações criadas pelo usuário) não são concluídos
+  if (/\bnao\b/.test(n)) return 'outro'
   if (n.includes('atendido')) return 'concluido'
   if (n.includes('aberto') || n.includes('andamento')) return 'aberto'
   return 'outro'
@@ -95,7 +91,7 @@ function paraCache(p, situacoes) {
     cliente: {
       id:              p.contato?.id ? String(p.contato.id) : null,
       nome:            p.contato?.nome ?? '',
-      numeroDocumento: (p.contato?.numeroDocumento ?? '').replace(/\D/g, ''),
+      numeroDocumento: soDigitos(p.contato?.numeroDocumento),
     },
     // veio do Bling, então existe (desfaz marcação de excluído feita por engano)
     excluido:       false,
@@ -182,7 +178,7 @@ export async function detalharPedido(id) {
     } else {
       const tipos = notaAtual?.id === notaId ? [notaAtual.tipo] : ['nfe', 'nfce']
       for (const tipo of tipos) {
-        try { dados.nota = await lerNota(tipo, notaId); break } catch {}
+        try { dados.nota = await lerNota(tipo, notaId); break } catch (err) { console.warn('nota', tipo, notaId, err.message) }
       }
     }
   }
@@ -217,7 +213,7 @@ export async function sincronizarPedidos({ completo = false, limiteDetalhes = 25
       query: { pagina, limite: 100, dataAlteracaoInicial: desde ? dataHoraBling(desde) : undefined },
     })
     const mudaram = data.filter(p => {
-      const { sincronizadoEm, atualizadoEm, ...campos } = paraCache(p, situacoes)
+      const { sincronizadoEm: _sincronizadoEm, atualizadoEm: _atualizadoEm, ...campos } = paraCache(p, situacoes)
       const h = impressao(campos)
       if (hashes[String(p.id)] === h) return false
       novosHashes[String(p.id)] = h
@@ -258,8 +254,6 @@ export async function sincronizarPedidos({ completo = false, limiteDetalhes = 25
 export async function ultimaSincronizacaoPedidos() {
   return (await metaDoc().get()).data()?.ultimaEm ?? null
 }
-
-const brl = v => `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`
 
 // Avisa autorização/rejeição de nota (uma vez por situação; o webhook do Bling usa a mesma chave)
 export async function avisarNota(nota, pedidoDoc, excetoEmail) {

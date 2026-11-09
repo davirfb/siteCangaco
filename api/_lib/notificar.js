@@ -1,9 +1,14 @@
+import { createHash } from 'node:crypto'
 import { getMessaging } from 'firebase-admin/messaging'
 import { FieldValue } from 'firebase-admin/firestore'
 import { adminDb } from './firebaseAdmin.js'
 
-// Aparelhos dos admins que ativaram as notificações (token do Firebase Cloud Messaging)
+// Aparelhos dos admins que ativaram as notificações (token do Firebase Cloud Messaging).
+// O id do documento é um resumo (hash) do token: o token pode ter "/" e não serve de id.
+// Registros antigos usavam o próprio token como id; o campo "token" vale para os dois.
 export const colTokens = () => adminDb.collection('notificacoes_tokens')
+export const idDoToken = token => createHash('sha256').update(token).digest('hex')
+const tokenDe = doc => doc.data().token ?? doc.id
 
 // Nome curto para as mensagens: nome da conta Google, ou o começo do e-mail
 export function nomeUsuario(usuario) {
@@ -21,7 +26,7 @@ export async function notificar({ titulo, corpo, url = '/admin/dashboard', excet
     const alvos = snap.docs.filter(d => (!excetoEmail || d.data().email !== excetoEmail) && (!apenasEmail || d.data().email === apenasEmail))
     if (!alvos.length) return { enviados: 0 }
 
-    const tokens = alvos.map(d => d.id)
+    const tokens = alvos.map(tokenDe)
     // Mensagem só de dados: o service worker do site monta e mostra a notificação
     const r = await getMessaging().sendEachForMulticast({
       tokens,
@@ -31,11 +36,11 @@ export async function notificar({ titulo, corpo, url = '/admin/dashboard', excet
 
     // Remove aparelhos que não existem mais (app desinstalado, permissão revogada)
     const invalidos = r.responses
-      .map((resp, i) => (!resp.success && /registration-token-not-registered|invalid-argument|invalid-registration-token/.test(resp.error?.code ?? '') ? tokens[i] : null))
+      .map((resp, i) => (!resp.success && /registration-token-not-registered|invalid-argument|invalid-registration-token/.test(resp.error?.code ?? '') ? alvos[i] : null))
       .filter(Boolean)
     if (invalidos.length) {
       const batch = adminDb.batch()
-      invalidos.forEach(t => batch.delete(colTokens().doc(t)))
+      invalidos.forEach(d => batch.delete(d.ref))
       await batch.commit()
     }
     return { enviados: r.successCount }

@@ -1,3 +1,4 @@
+import { brl, dataISO } from '../../shared/formato.js'
 import { jsPDF } from "jspdf";
 
 const COR_PRIMARY = [210, 105, 30];
@@ -137,7 +138,7 @@ export async function gerarCatalogoPDF(produtos) {
       doc.setFontSize(9);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(...COR_PRIMARY);
-      doc.text("R$ " + Number(p.preco).toFixed(2).replace(".", ","), bx + boxW / 2, 166, { align: "center" });
+      doc.text(brl(p.preco), bx + boxW / 2, 166, { align: "center" });
     });
   }
 
@@ -242,7 +243,7 @@ export async function gerarCatalogoPDF(produtos) {
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...COR_PRIMARY);
     doc.text(
-      "R$ " + Number(p.preco).toFixed(2).replace(".", ","),
+      brl(p.preco),
       INFO_X,
       iy + 5,
     );
@@ -272,7 +273,7 @@ export async function gerarCatalogoPDF(produtos) {
       let ax = INFO_X + 21;
       p.atacado.forEach((tier) => {
         const desc = Math.round((1 - tier.preco / Number(p.preco)) * 100);
-        const txt = `${tier.qtdMinima}+ un.: R$ ${Number(tier.preco).toFixed(2).replace(".", ",")} (-${desc}%)`;
+        const txt = `${tier.qtdMinima}+ un.: ${brl(tier.preco)} (-${desc}%)`;
         doc.setFont("helvetica", "normal");
         doc.setTextColor(...COR_GREEN);
         if (ax + doc.getTextWidth(txt) > W - MARGIN - 2) {
@@ -287,12 +288,11 @@ export async function gerarCatalogoPDF(produtos) {
     y += CARD_H + 5;
   }
 
-  const nome = `catalogo-cangaco-${new Date().toISOString().slice(0, 10)}.pdf`;
+  const nome = `catalogo-cangaco-${dataISO()}.pdf`;
   doc.save(nome);
 }
 
 /* ── PDF de Pedido ── */
-const brlPDF = v => `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`
 
 function dataExtenso(iso) {
   const d = iso ? new Date(`${iso}T12:00:00`) : new Date()
@@ -376,12 +376,12 @@ function desenharPedido(doc, { cliente, cnpj, itens, total, obs, titulo = 'PEDID
 
     doc.setFontSize(14)
     doc.setTextColor(...COR_LIGHT)
-    doc.text(brlPDF(it.precoUnitario), 160, y + 10.5, { align: 'center' })
+    doc.text(brl(it.precoUnitario), 160, y + 10.5, { align: 'center' })
 
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(15)
     doc.setTextColor(...COR_PRIMARY)
-    doc.text(brlPDF(it.quantidade * it.precoUnitario), W - MARGIN - 4, y + 10.5, { align: 'right' })
+    doc.text(brl(it.quantidade * it.precoUnitario), W - MARGIN - 4, y + 10.5, { align: 'right' })
 
     y += ROW_H
   })
@@ -401,7 +401,7 @@ function desenharPedido(doc, { cliente, cnpj, itens, total, obs, titulo = 'PEDID
   doc.text(titulo === 'ORÇAMENTO' ? 'TOTAL DO ORÇAMENTO' : 'TOTAL DO PEDIDO', MARGIN + 8, y + 9)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(24)
-  doc.text(brlPDF(total), W - MARGIN - 8, y + 16, { align: 'right' })
+  doc.text(brl(total), W - MARGIN - 8, y + 16, { align: 'right' })
   y += 32
 
   // ── Observações ──
@@ -431,7 +431,7 @@ export function gerarPedidoPDF(pedido) {
   const titulo = pedido.titulo ?? 'PEDIDO'
   desenharPedido(doc, { ...pedido, titulo })
   const tituloArq = titulo === 'ORÇAMENTO' ? 'orcamento' : titulo.toLowerCase()
-  const nomeArq = `${tituloArq}${pedido.numero ? '-' + pedido.numero : ''}-${(pedido.cliente || 'cliente').replace(/\s+/g, '-').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.pdf`
+  const nomeArq = `${tituloArq}${pedido.numero ? '-' + pedido.numero : ''}-${(pedido.cliente || 'cliente').replace(/\s+/g, '-').toLowerCase()}-${dataISO()}.pdf`
   doc.save(nomeArq)
 }
 
@@ -481,7 +481,7 @@ export function gerarPedidosPDF(pedidos, { descricao = 'Pedidos', arquivo = 'ped
     doc.text(doc.splitTextToSize(p.cliente || '—', 98)[0], MARGIN + 46, y + 5.5)
     doc.text(doc.splitTextToSize(p.situacao || '', 28)[0] || '', 150, y + 5.5)
     doc.setFont('helvetica', 'bold')
-    doc.text(brlPDF(p.total), W - MARGIN - 3, y + 5.5, { align: 'right' })
+    doc.text(brl(p.total), W - MARGIN - 3, y + 5.5, { align: 'right' })
     y += 8
   })
   const soma = pedidos.reduce((acc, p) => acc + Number(p.total || 0), 0)
@@ -493,10 +493,10 @@ export function gerarPedidosPDF(pedidos, { descricao = 'Pedidos', arquivo = 'ped
   doc.setFontSize(11)
   doc.text('TOTAL GERAL', MARGIN + 5, y + 9)
   doc.setFontSize(14)
-  doc.text(brlPDF(soma), W - MARGIN - 5, y + 9.5, { align: 'right' })
+  doc.text(brl(soma), W - MARGIN - 5, y + 9.5, { align: 'right' })
   rodape(doc)
 
-  doc.save(`${arquivo}-${new Date().toISOString().slice(0, 10)}.pdf`)
+  doc.save(`${arquivo}-${dataISO()}.pdf`)
 }
 
 // Lista de clientes (A4 deitado), agrupada por rede/grupo
@@ -607,7 +607,7 @@ export function gerarListaClientesPDF({ secoes, subtitulo }) {
     y += 3
   })
 
-  doc.save(`clientes-cangaco-${new Date().toISOString().slice(0, 10)}.pdf`)
+  doc.save(`clientes-cangaco-${dataISO()}.pdf`)
 }
 
 // Resumo de produção dos pedidos em aberto: quanto fazer de cada produto + lista de pedidos
@@ -677,7 +677,7 @@ export function gerarResumoProducaoPDF({ produtos, pedidos, descricao = 'Pedidos
       doc.text(`${f} × ${p.qtdFardo}${resto ? ` + ${resto} un` : ''}`, 160, y + 6, { align: 'right' })
     } else doc.text('—', 160, y + 6, { align: 'right' })
     doc.setTextColor(...COR_LIGHT)
-    doc.text(brlPDF(p.valor), W - MARGIN - 3, y + 6, { align: 'right' })
+    doc.text(brl(p.valor), W - MARGIN - 3, y + 6, { align: 'right' })
     y += 9
   })
   const totalUn = produtos.reduce((a, p) => a + p.quantidade, 0)
@@ -690,7 +690,7 @@ export function gerarResumoProducaoPDF({ produtos, pedidos, descricao = 'Pedidos
   doc.setFontSize(10)
   doc.text('TOTAL', MARGIN + 3, y + 7.5)
   doc.text(`${totalUn} un`, 128, y + 7.5, { align: 'right' })
-  doc.text(brlPDF(totalValor), W - MARGIN - 3, y + 7.5, { align: 'right' })
+  doc.text(brl(totalValor), W - MARGIN - 3, y + 7.5, { align: 'right' })
   y += 18
 
   // ── Pedidos (com destaques dos clientes) ──
@@ -711,7 +711,7 @@ export function gerarResumoProducaoPDF({ produtos, pedidos, descricao = 'Pedidos
     doc.text(dataBR(p.entrega), MARGIN + 18, y + 5.5)
     doc.setFont('helvetica', 'bold')
     doc.text(doc.splitTextToSize(p.cliente || '—', 118)[0], MARGIN + 42, y + 5.5)
-    doc.text(brlPDF(p.total), W - MARGIN - 3, y + 5.5, { align: 'right' })
+    doc.text(brl(p.total), W - MARGIN - 3, y + 5.5, { align: 'right' })
     if (dest.length) {
       doc.setFont('helvetica', 'bold')
       doc.setFontSize(8)
@@ -721,5 +721,5 @@ export function gerarResumoProducaoPDF({ produtos, pedidos, descricao = 'Pedidos
     y += h
   })
 
-  doc.save(`resumo-producao-${new Date().toISOString().slice(0, 10)}.pdf`)
+  doc.save(`resumo-producao-${dataISO()}.pdf`)
 }

@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
+import { useEvento } from '../../hooks/useEvento.js'
 import { lerFila, processarFila, removerDaFila, liberarParaReenvio } from '../../lib/filaOffline.js'
-import { abrirNoCriarPedido } from './CriarPedido.jsx'
+import { abrirNoCriarPedido } from '../../lib/criarPedido.js'
 import { notificarLocal } from '../../lib/notificacoes.js'
-
-const brl = v => `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`
+import { brl, dataHoraBR } from '../../../shared/formato.js'
+import { ACAO_PEDIDO as ACAO } from '../../../shared/regras.js'
+import Modal from '../../components/Modal.jsx'
 
 // Indicador no topo do painel: "Offline" e pedidos guardados aguardando envio.
 // Também envia a fila sozinho quando a internet volta.
@@ -13,10 +15,10 @@ export default function StatusConexao({ showToast, irPara }) {
   const [aberto, setAberto] = useState(false)
   const [enviando, setEnviando] = useState(false)
 
-  async function enviar() {
+  const enviar = useEvento(async () => {
     setEnviando(true)
     try { await processarFila() } finally { setEnviando(false) }
-  }
+  })
 
   useEffect(() => {
     const on  = () => { setOnline(true); enviar() }
@@ -47,18 +49,23 @@ export default function StatusConexao({ showToast, irPara }) {
       window.removeEventListener('cangaco:filaErro', comErro)
       clearInterval(t)
     }
-  }, [])
+  }, [enviar, showToast])
 
+  // Leva o item para o Criar Pedido (o formulário recarrega com ele, mesmo se já estiver aberto).
+  // A chave do pedido vai junto: reenviar depois não duplica no Bling.
   function abrirParaCorrigir(item) {
     const p = item.corpo.pedido ?? item.corpo.orcamento ?? {}
-    abrirNoCriarPedido({
+    const abriu = abrirNoCriarPedido({
       ...p,
-      editandoId: item.corpo.acao === 'editar' ? item.corpo.id : undefined,
-      orcamentoId: item.corpo.acao === 'orcamento_salvar' ? (p.id ?? undefined) : p.orcamentoId,
+      editandoId: item.corpo.acao === ACAO.editar ? item.corpo.id : undefined,
+      editandoNumero: item.resumo?.numero,
+      orcamentoId: item.corpo.acao === ACAO.orcamentoSalvar ? (p.id ?? undefined) : p.orcamentoId,
     })
+    if (!abriu) return // o usuário preferiu manter o pedido que estava montando; o item continua na fila
     removerDaFila(item.id)
     setAberto(false)
     irPara('pedidos')
+    showToast(`${item.resumo?.tipo ?? 'Item'} de ${item.resumo?.cliente ?? ''} aberto no Criar Pedido. Corrija e envie de novo.`)
   }
 
   if (online && fila.length === 0) return null
@@ -75,12 +82,7 @@ export default function StatusConexao({ showToast, irPara }) {
       </button>
 
       {aberto && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60" onClick={e => { if (e.target === e.currentTarget) setAberto(false) }}>
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto text-text-dark">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-              <h3 className="text-lg font-bold">{online ? 'Aguardando envio' : 'Você está offline'}</h3>
-              <button onClick={() => setAberto(false)} className="text-gray-400 hover:text-primary cursor-pointer bg-transparent border-none p-1"><i className="fas fa-times text-xl"></i></button>
-            </div>
+        <Modal titulo={online ? 'Aguardando envio' : 'Você está offline'} onClose={() => setAberto(false)} largura="max-w-lg">
             <div className="p-5 flex flex-col gap-3">
               <p className="text-sm text-gray-500">
                 {online
@@ -94,11 +96,11 @@ export default function StatusConexao({ showToast, irPara }) {
                     <p className="flex-1 text-sm font-semibold truncate">{item.resumo?.tipo} · {item.resumo?.cliente}</p>
                     <p className="text-sm font-bold text-primary">{brl(item.resumo?.total)}</p>
                   </div>
-                  <p className="text-[11px] text-gray-400">salvo em {new Date(item.criadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p>
+                  <p className="text-[11px] text-gray-400">salvo em {dataHoraBR(item.criadoEm, '—')}</p>
                   {item.erro && <p className="text-xs text-red-700 mt-1"><i className="fas fa-exclamation-circle mr-1"></i>{item.erro}</p>}
                   <div className="flex gap-3 mt-2">
                     <button onClick={() => abrirParaCorrigir(item)} className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer bg-transparent border-none">Abrir / corrigir</button>
-                    {item.erro && <button onClick={() => { liberarParaReenvio(item.id); enviar() }} className="text-xs font-semibold text-primary hover:underline cursor-pointer bg-transparent border-none">Tentar de novo</button>}
+                    {item.erro && !item.incerto && <button onClick={() => { liberarParaReenvio(item.id); enviar() }} className="text-xs font-semibold text-primary hover:underline cursor-pointer bg-transparent border-none">Tentar de novo</button>}
                     <button onClick={() => { if (window.confirm('Descartar este item? Ele não será enviado.')) removerDaFila(item.id) }}
                             className="text-xs font-semibold text-red-500 hover:underline cursor-pointer bg-transparent border-none ml-auto">Descartar</button>
                   </div>
@@ -111,8 +113,7 @@ export default function StatusConexao({ showToast, irPara }) {
                 </button>
               )}
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   )

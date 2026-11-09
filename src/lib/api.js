@@ -1,12 +1,8 @@
 import { auth } from './firebase.js'
+import { MSG_MANUTENCAO, avisarManutencao } from './manutencao.js'
 
-export const MSG_OFFLINE    = 'Sem internet. Esta ação precisa de conexão.'
-export const MSG_MANUTENCAO = 'Sistema em manutenção. Tente novamente em alguns minutos.'
-
-// Avisa a interface (faixa no topo) quando o servidor entra/sai de manutenção
-export function avisarManutencao(ativa) {
-  window.dispatchEvent(new CustomEvent('cangaco:manutencao', { detail: ativa }))
-}
+const MSG_OFFLINE = 'Sem internet. Esta ação precisa de conexão.'
+export { MSG_MANUTENCAO, avisarManutencao }
 
 function erroOffline() {
   const err = new Error(MSG_OFFLINE)
@@ -41,6 +37,14 @@ export async function api(caminho, { method = 'GET', body } = {}) {
   }
 
   const dados = await resp.json().catch(() => null)
+  // Tempo esgotado (a função passou de 60 s): não é manutenção. Num envio, a ação pode ter acontecido.
+  if (resp.status === 504 && !dados?.erro) {
+    const err = new Error(method === 'GET'
+      ? 'O servidor demorou demais para responder. Tente de novo.'
+      : 'O servidor demorou demais para responder e não dá para saber se a ação foi concluída. Confira a lista (ou o Bling) antes de tentar de novo.')
+    err.tempoEsgotado = true
+    throw err
+  }
   if (resp.status === 503 || dados?.manutencao || (resp.status >= 500 && !dados?.erro)) {
     avisarManutencao(true)
     const err = new Error(MSG_MANUTENCAO)
@@ -52,7 +56,11 @@ export async function api(caminho, { method = 'GET', body } = {}) {
     // Pedido excluído direto no Bling: as telas de pedidos recarregam e ele some
     if (dados?.excluido) window.dispatchEvent(new Event('cangaco:pedidosMudaram'))
     const err = new Error(dados?.erro || `Erro ${resp.status} no servidor.`)
+    err.status = resp.status
     err.excluido = !!dados?.excluido
+    err.emAndamento = !!dados?.emAndamento // a mesma ação já está rodando: tente de novo em instantes
+    err.incerto = !!dados?.incerto         // a anterior parou no meio: o usuário precisa conferir
+    err.dados = dados                      // campos extras do servidor (ex.: documentoRepetido)
     throw err
   }
   return dados

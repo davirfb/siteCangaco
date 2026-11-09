@@ -2,6 +2,7 @@ import { FieldValue } from 'firebase-admin/firestore'
 import { adminDb } from './firebaseAdmin.js'
 import { HttpError } from './auth.js'
 import { avisarUmaVez } from './notificar.js'
+import { esperar, dataISO } from '../../shared/formato.js'
 
 const API_URL       = 'https://api.bling.com.br/Api/v3'
 const AUTHORIZE_URL = 'https://www.bling.com.br/Api/v3/oauth/authorize'
@@ -86,7 +87,7 @@ export async function renovar(conexaoAtual) {
       const recente = await lerConexao()
       if (recente && recente.refreshToken !== conexao.refreshToken) return recente
       // Avisa os admins (no máximo uma vez por dia)
-      const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+      const dia = dataISO()
       await avisarUmaVez(`bling-expirou-${dia}`, {
         titulo: '🔌 Conexão com o Bling expirou',
         corpo: 'Abra o painel → Bling → Reconectar para voltar a criar pedidos e notas.',
@@ -105,10 +106,11 @@ async function accessTokenValido() {
   return (await renovar(conexao)).accessToken
 }
 
-const esperar = ms => new Promise(r => setTimeout(r, ms))
 
 // Chamada autenticada à API v3. Renova o token se necessário e repete em caso de limite (429).
 export async function blingFetch(caminho, { method = 'GET', body, query } = {}) {
+  // Ids vêm do navegador: nunca deixa um "../" desviar a chamada para outro recurso do Bling
+  if (/\.\.|\/\/|undefined|null/.test(caminho)) throw new HttpError(400, 'Identificador inválido.')
   const url = new URL(API_URL + caminho)
   if (query) Object.entries(query).forEach(([k, v]) => {
     if (v === undefined || v === null || v === '') return
@@ -132,7 +134,14 @@ export async function blingFetch(caminho, { method = 'GET', body, query } = {}) 
     if (resp.status === 429) { await esperar(400 * (tentativa + 1)); continue }
 
     const texto = await resp.text()
-    const dados = texto ? JSON.parse(texto) : null
+    let dados = null
+    try { dados = texto ? JSON.parse(texto) : null }
+    catch {
+      // Página de erro em HTML (Bling fora do ar, proxy): erro claro em vez de "Unexpected token <"
+      const erro = new HttpError(502, `Bling fora do ar no momento (HTTP ${resp.status}). Tente novamente em instantes.`)
+      erro.caminho = caminho
+      throw erro
+    }
     if (!resp.ok) {
       const e = dados?.error
       if (resp.status === 403) {
@@ -147,5 +156,7 @@ export async function blingFetch(caminho, { method = 'GET', body, query } = {}) 
     }
     return dados
   }
-  throw new HttpError(503, 'Bling ocupado no momento. Tente novamente em instantes.')
+  const ocupado = new HttpError(503, 'Bling ocupado no momento. Tente novamente em instantes.')
+  ocupado.blingRecusou = true // só recebeu 429: nada foi criado no Bling
+  throw ocupado
 }

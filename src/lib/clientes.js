@@ -1,8 +1,7 @@
 // Utilidades de clientes compartilhadas entre as páginas do admin (Clientes, Criar Pedido...)
+import { soDigitos, semAcento } from '../../shared/formato.js'
 
-export function soDigitos(v) {
-  return String(v ?? '').replace(/\D/g, '')
-}
+export { soDigitos, semAcento }
 
 export function formatarDocumento(doc) {
   const d = soDigitos(doc)
@@ -11,11 +10,10 @@ export function formatarDocumento(doc) {
   return doc || ''
 }
 
-const semAcento = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-
 // Nome principal para exibir: apelido, se houver; senão o nome do Bling
 export function nomeExibicao(c) {
-  return c.apelido?.trim() || c.nome || ''
+  if (!c) return ''
+  return String(c.apelido ?? '').trim() || String(c.nome ?? '')
 }
 
 // Destaques que aparecem sempre com o cliente: os do grupo (rede) + os da filial
@@ -31,7 +29,9 @@ export function filtrarClientes(lista, termo, grupos = []) {
   const dig = soDigitos(termo)
   const nomeGrupo = id => grupos.find(g => g.id === id)?.nome ?? ''
   return lista.filter(c => {
-    const texto = semAcento(`${c.apelido} ${c.nome} ${c.fantasia} ${c.codigo} ${nomeGrupo(c.grupoId)} ${(c.destaques ?? []).join(' ')}`)
+    // Campos vazios entram como '' (não como o texto "undefined", que casaria com a busca)
+    const texto = semAcento([c.apelido, c.nome, c.fantasia, c.codigo, nomeGrupo(c.grupoId), ...(c.destaques ?? [])]
+      .map(v => v ?? '').join(' '))
     if (texto.includes(t)) return true
     if (dig.length >= 3) {
       return [c.numeroDocumento, c.telefone, c.celular].some(v => soDigitos(v).includes(dig))
@@ -44,11 +44,13 @@ export function ordenarClientes(lista) {
   return [...lista].sort((a, b) => semAcento(nomeExibicao(a)).localeCompare(semAcento(nomeExibicao(b))))
 }
 
-// Consultas públicas (sem login) para preencher o formulário
+// Consultas públicas (sem login) para preencher o formulário.
+// buscarCep devolve null se o CEP não existe; lança erro se não deu para consultar (sem internet).
 export async function buscarCep(cep) {
   const d = soDigitos(cep)
   if (d.length !== 8) return null
   const r = await fetch(`https://viacep.com.br/ws/${d}/json/`)
+  if (!r.ok) throw new Error(`ViaCEP respondeu ${r.status}`)
   const j = await r.json()
   if (j.erro) return null
   return { endereco: j.logradouro, bairro: j.bairro, municipio: j.localidade, uf: j.uf, complemento: j.complemento }

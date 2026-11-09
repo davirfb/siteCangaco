@@ -8,22 +8,31 @@ export default async function handler(req, res) {
     res.end()
   }
 
+  // Só códigos vão na URL: o painel mostra um texto fixo para cada um (nada de detalhes internos
+  // no histórico do navegador, nem texto que alguém possa forjar num link)
   const { code, state, error } = req.query
-  if (error)            return voltar({ bling: 'erro', msg: 'Autorização negada no Bling.' })
-  if (!code || !state)  return voltar({ bling: 'erro', msg: 'Resposta do Bling incompleta.' })
+  if (error)            return voltar({ bling: 'erro', motivo: 'negado' })
+  if (typeof code !== 'string' || typeof state !== 'string' || !/^[a-f0-9]{48}$/.test(state)) {
+    return voltar({ bling: 'erro', motivo: 'incompleto' })
+  }
 
   try {
-    const ref  = adminDb.collection('integracoes_estados').doc(String(state))
-    const snap = await ref.get()
-    await ref.delete().catch(() => {})
-    if (!snap.exists || snap.data().expira < Date.now()) {
-      return voltar({ bling: 'erro', msg: 'Pedido de conexão expirado. Tente conectar de novo.' })
+    // Lê e apaga numa transação: o mesmo "state" só pode ser usado uma vez, mesmo com dois retornos ao mesmo tempo
+    const ref = adminDb.collection('integracoes_estados').doc(state)
+    const pedido = await adminDb.runTransaction(async t => {
+      const snap = await t.get(ref)
+      if (!snap.exists) return null
+      t.delete(ref)
+      return snap.data()
+    })
+    if (!pedido || pedido.expira < Date.now()) {
+      return voltar({ bling: 'erro', motivo: 'expirado' })
     }
 
-    await trocarCodigo(String(code), snap.data().email)
+    await trocarCodigo(code, pedido.email)
     voltar({ bling: 'conectado' })
   } catch (err) {
     console.error(err)
-    voltar({ bling: 'erro', msg: err.message || 'Erro ao conectar com o Bling.' })
+    voltar({ bling: 'erro', motivo: 'falha' })
   }
 }

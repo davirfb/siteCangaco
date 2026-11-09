@@ -1,46 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { obterCatalogo } from "../lib/catalogo.js";
 import Navbar from "../components/Navbar.jsx";
 import Footer from "../components/Footer.jsx";
 import BackToTop from "../components/BackToTop.jsx";
-import { useScrollAnim } from "../hooks/useScrollAnim.js";
-import { gerarCatalogoPDF } from "../utils/gerarPDF.js";
-
-function ProdutoCard({ p }) {
-  const ref = useScrollAnim();
-  const preco = Number(p.preco).toFixed(2).replace(".", ",");
-  const img = p.imagem || "/img/logocacto.svg";
-
-  return (
-    <Link
-      to={`/produtos/${p.id}`}
-      ref={ref}
-      className="bg-white rounded-2xl overflow-hidden shadow-md hover:shadow-2xl hover:scale-[1.02] transition-all duration-300 cursor-pointer block"
-    >
-      <div className="overflow-hidden h-80">
-        <img
-          src={img}
-          alt={p.nome}
-          className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-          onError={(e) => {
-            e.target.src = "/img/logocacto.svg";
-          }}
-        />
-      </div>
-      <div className="p-6">
-        <h3 className="text-primary font-semibold text-xl mb-2">{p.nome}</h3>
-        <p className="text-text-light text-sm mb-3 line-clamp-2">
-          {p.descricao}
-        </p>
-        <p className="text-primary font-bold text-2xl mb-4">R$ {preco}</p>
-        <span className="inline-block border-2 border-primary text-primary px-6 py-2 rounded-full font-semibold text-sm hover:bg-primary hover:text-white transition-all">
-          Comprar
-        </span>
-      </div>
-    </Link>
-  );
-}
+import ProdutoCard from "../components/ProdutoCard.jsx";
 
 export default function Produtos() {
   const [produtos, setProdutos] = useState([]);
@@ -84,6 +47,8 @@ export default function Produtos() {
             onClick={async () => {
               setGerandoPDF(true);
               try {
+                // O gerador de PDF só é baixado quando alguém pede o catálogo
+                const { gerarCatalogoPDF } = await import("../utils/gerarPDF.js");
                 await gerarCatalogoPDF(produtos);
               } finally {
                 setGerandoPDF(false);

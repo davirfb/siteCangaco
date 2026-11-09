@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { FieldValue } from 'firebase-admin/firestore'
 import { adminDb } from './firebaseAdmin.js'
 import { blingFetch } from './bling.js'
+import { esperar, soDigitos } from '../../shared/formato.js'
 
 // Cópia local dos contatos do Bling (para listar e autocompletar rápido).
 // O Bling é o dono dos dados; só o "apelido" existe apenas aqui.
@@ -14,7 +15,6 @@ const hashDoc = () => adminDb.collection('integracoes').doc('clientesHash')
 
 export const impressao = obj => createHash('md5').update(JSON.stringify(obj)).digest('base64').slice(0, 12)
 
-const esperar = ms => new Promise(r => setTimeout(r, ms))
 
 // Campos da listagem do Bling + alguns da ficha completa, quando disponíveis
 export function paraCache(c) {
@@ -22,7 +22,7 @@ export function paraCache(c) {
     nome:            c.nome ?? '',
     codigo:          c.codigo ?? '',
     situacao:        c.situacao ?? 'A',
-    numeroDocumento: (c.numeroDocumento ?? '').replace(/\D/g, ''),
+    numeroDocumento: soDigitos(c.numeroDocumento),
     telefone:        c.telefone ?? '',
     celular:         c.celular ?? '',
     sincronizadoEm:  FieldValue.serverTimestamp(),
@@ -66,7 +66,7 @@ export async function sincronizarClientes({ completo = false } = {}) {
       query: { pagina, limite: 100, criterio: 1, dataAlteracaoInicial: desde ? dataBling(desde) : undefined },
     })
     const mudaram = data.filter(c => {
-      const { sincronizadoEm, atualizadoEm, ...campos } = paraCache(c)
+      const { sincronizadoEm: _sincronizadoEm, atualizadoEm: _atualizadoEm, ...campos } = paraCache(c)
       const h = impressao(campos)
       if (hashes[String(c.id)] === h) return false
       novosHashes[String(c.id)] = h

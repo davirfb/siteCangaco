@@ -4,12 +4,13 @@ import Navbar    from '../components/Navbar.jsx'
 import Footer    from '../components/Footer.jsx'
 import BackToTop from '../components/BackToTop.jsx'
 import { useScrollAnim } from '../hooks/useScrollAnim.js'
+import { LINK_WHATSAPP_SITE } from '../lib/contato.js'
 
 const EMAILJS_SERVICE  = 'empresacangaco@gmail.com'
 const EMAILJS_TEMPLATE = 'template_r9hcfeg'
 const EMAILJS_KEY      = 'bqtTkQKAXWbwIMpZI'
 
-const WA_URL = 'https://wa.me/5561993779722?text=Ol%C3%A1!%20Gostaria%20de%20saber%20mais%20sobre%20seus%20produtos.'
+const WA_URL = LINK_WHATSAPP_SITE
 
 export default function Contato() {
   const [form, setForm]       = useState({ nome: '', email: '', assunto: '', mensagem: '' })

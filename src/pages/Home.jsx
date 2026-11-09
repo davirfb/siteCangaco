@@ -4,44 +4,8 @@ import { obterCatalogo } from "../lib/catalogo.js";
 import Navbar from "../components/Navbar.jsx";
 import Footer from "../components/Footer.jsx";
 import BackToTop from "../components/BackToTop.jsx";
+import ProdutoCard from "../components/ProdutoCard.jsx";
 import { useScrollAnim } from "../hooks/useScrollAnim.js";
-
-const WA_URL =
-  "https://wa.me/5561993779722?text=Ol%C3%A1!%20Gostaria%20de%20saber%20mais%20sobre%20seus%20produtos.";
-
-function ProdutoCard({ p }) {
-  const ref = useScrollAnim();
-  const preco = Number(p.preco).toFixed(2).replace(".", ",");
-  const img = p.imagem || "/img/logocacto.svg";
-  return (
-    <div
-      ref={ref}
-      className="bg-white rounded-2xl overflow-hidden shadow-md hover:-translate-y-2 hover:shadow-xl transition-all duration-300"
-    >
-      <img
-        src={img}
-        alt={p.nome}
-        className="w-full h-60 object-cover"
-        onError={(e) => {
-          e.target.src = "/img/logocacto.svg";
-        }}
-      />
-      <div className="p-6">
-        <h3 className="text-primary font-semibold text-xl mb-2">{p.nome}</h3>
-        <p className="text-text-light text-sm mb-3 line-clamp-2">
-          {p.descricao}
-        </p>
-        <p className="text-primary font-bold text-2xl mb-4">R$ {preco}</p>
-        <Link
-          to={`/produtos/${p.id}`}
-          className="inline-block border-2 border-primary text-primary px-6 py-2 rounded-full font-semibold text-sm hover:bg-primary hover:text-white transition-all"
-        >
-          Ver Detalhes
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 function SobreSlider({ slides }) {
   const [idx, setIdx] = useState(0);
@@ -116,7 +80,7 @@ function SobreSection() {
   useEffect(() => {
     obterCatalogo()
       .then((c) => setSlides(c.slider))
-      .catch(() => {});
+      .catch((err) => console.warn("slider", err));
   }, []);
 
   return (
@@ -252,7 +216,7 @@ export default function Home() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-12">
               {produtos.map((p) => (
-                <ProdutoCard key={p.id} p={p} />
+                <ProdutoCard key={p.id} p={p} variante="destaque" />
               ))}
             </div>
           )}

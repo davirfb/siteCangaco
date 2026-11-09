@@ -1,14 +1,16 @@
 import { useEffect } from 'react'
 import { useCart } from './context/CartContext.jsx'
+import { brl } from '../../shared/formato.js'
+import { WHATSAPP_SITE, linkWhatsApp } from '../lib/contato.js'
 
 const EMPRESA_EMAIL = 'empresacangaco@gmail.com'
-const WHATSAPP      = '5561993779722'
 
 function montarMensagem(itens, total) {
   const lista = itens
-    .map(i => `• ${i.nome} x${i.quantidade} — R$ ${(Number(i.preco) * i.quantidade).toFixed(2).replace('.', ',')}`)
+    .map(i => `• ${i.nome} x${i.quantidade} — ${brl(i.preco * i.quantidade)}`)
     .join('\n')
-  return `Olá! Gostaria de fazer um pedido:\n\n${lista}\n\nTotal: R$ ${total.toFixed(2).replace('.', ',')}`
+  // Preços vêm do aparelho do visitante: a equipe confere com o catálogo ao confirmar
+  return `Olá! Gostaria de fazer um pedido:\n\n${lista}\n\nTotal: ${brl(total)}\n\n(Valores do site; a equipe confirma o pedido.)`
 }
 
 export default function Cart() {
@@ -20,8 +22,7 @@ export default function Cart() {
   }, [aberto])
 
   function enviarWhatsApp() {
-    const msg = encodeURIComponent(montarMensagem(itens, total))
-    window.open(`https://wa.me/${WHATSAPP}?text=${msg}`, '_blank')
+    window.open(linkWhatsApp(WHATSAPP_SITE, montarMensagem(itens, total)), '_blank', 'noopener')
   }
 
   function enviarEmail() {
@@ -75,7 +76,7 @@ export default function Cart() {
             </div>
           ) : (
             itens.map(item => {
-              const subtotal = (Number(item.preco) * item.quantidade).toFixed(2).replace('.', ',')
+              const subtotal = brl(item.preco * item.quantidade)
               return (
                 <div key={item.id} className="flex gap-4 bg-gray-50 rounded-2xl p-4">
                   <img
@@ -86,7 +87,7 @@ export default function Cart() {
                   />
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-text-dark text-sm leading-snug mb-1">{item.nome}</p>
-                    <p className="text-primary font-bold text-sm mb-3">R$ {subtotal}</p>
+                    <p className="text-primary font-bold text-sm mb-3">{subtotal}</p>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => alterarQtd(item.id, item.quantidade - 1)}
@@ -117,7 +118,7 @@ export default function Cart() {
             <div className="flex justify-between items-center">
               <span className="text-text-light font-medium">Total</span>
               <span className="text-primary font-bold text-2xl">
-                R$ {total.toFixed(2).replace('.', ',')}
+                {brl(total)}
               </span>
             </div>
 

@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useCart } from './context/CartContext.jsx'
-
-const WA_URL = 'https://wa.me/5561993779722?text=Ol%C3%A1!%20Gostaria%20de%20saber%20mais%20sobre%20seus%20produtos.'
+import { LINK_WHATSAPP_SITE as WA_URL } from '../lib/contato.js'
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)

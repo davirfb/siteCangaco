@@ -1,7 +1,32 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { auth } from '../../lib/firebase.js'
-import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from 'firebase/auth'
+import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, sendEmailVerification, signOut } from 'firebase/auth'
+import { ehEmailAdmin } from '../../../shared/admins.js'
+
+// Só entra quem está na lista de admins e com e-mail confirmado.
+// Devolve a mensagem de erro (e sai da conta) ou null se pode entrar.
+async function conferirAdmin(user) {
+  if (!ehEmailAdmin(user.email)) {
+    await signOut(auth)
+    return 'Esta conta não tem acesso ao painel.'
+  }
+  if (!user.emailVerified) {
+    let enviado = true
+    try { await sendEmailVerification(user) } catch { enviado = false }
+    await signOut(auth)
+    return enviado
+      ? `Confirme seu e-mail: enviamos um link para ${user.email}. Depois de clicar nele, entre de novo.`
+      : `Confirme seu e-mail pelo link que já enviamos para ${user.email} (veja também o spam). Muitos pedidos seguidos: aguarde alguns minutos para pedir outro.`
+  }
+  return null
+}
+
+// Motivo de ter sido mandado de volta para o login (vem do painel em ?motivo=)
+const MOTIVO_SAIDA = {
+  'sem-acesso': 'Esta conta não tem acesso ao painel.',
+  'confirmar-email': 'Confirme seu e-mail pelo link que enviamos e entre de novo.',
+}
 
 const ERROS = {
   'auth/user-not-found':         'E-mail não cadastrado.',
@@ -15,13 +40,16 @@ const ERROS = {
 export default function AdminLogin() {
   const [email, setEmail]     = useState('')
   const [senha, setSenha]     = useState('')
-  const [erro, setErro]       = useState('')
+  const [erro, setErro]       = useState(() => {
+    const motivo = new URLSearchParams(window.location.search).get('motivo')
+    return Object.hasOwn(MOTIVO_SAIDA, motivo ?? '') ? MOTIVO_SAIDA[motivo] : ''
+  })
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, user => {
-      if (user) navigate('/admin/dashboard', { replace: true })
+      if (user && ehEmailAdmin(user.email) && user.emailVerified) navigate('/admin/dashboard', { replace: true })
     })
     return unsub
   }, [navigate])
@@ -31,7 +59,9 @@ export default function AdminLogin() {
     setErro('')
     setLoading(true)
     try {
-      await signInWithEmailAndPassword(auth, email, senha)
+      const { user } = await signInWithEmailAndPassword(auth, email.trim(), senha)
+      const recusa = await conferirAdmin(user)
+      if (recusa) { setErro(recusa); return }
       navigate('/admin/dashboard', { replace: true })
     } catch (err) {
       setErro(ERROS[err.code] || 'Erro ao fazer login. Tente novamente.')
@@ -45,7 +75,9 @@ export default function AdminLogin() {
     setLoading(true)
     try {
       const provider = new GoogleAuthProvider()
-      await signInWithPopup(auth, provider)
+      const { user } = await signInWithPopup(auth, provider)
+      const recusa = await conferirAdmin(user)
+      if (recusa) { setErro(recusa); return }
       navigate('/admin/dashboard', { replace: true })
     } catch (err) {
       if (err.code === 'auth/popup-closed-by-user') setErro('Login cancelado.')

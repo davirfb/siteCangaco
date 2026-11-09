@@ -36,17 +36,19 @@ export async function ativarNotificacoes() {
   const token = await getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: registro })
   if (!token) throw new Error('Não foi possível ativar as notificações neste aparelho.')
   await api('/notificacoes', { method: 'POST', body: { acao: 'registrar', token, aparelho: nomeAparelho() } })
-  try { localStorage.setItem(CHAVE_TOKEN, token) } catch {}
+  try { localStorage.setItem(CHAVE_TOKEN, token) } catch { /* sem armazenamento: o aparelho continua registrado no servidor */ }
   return token
 }
 
 export async function desativarNotificacoes() {
   const token = localStorage.getItem(CHAVE_TOKEN)
   if (token) {
-    try { await api('/notificacoes', { method: 'POST', body: { acao: 'remover', token } }) } catch {}
-    try { await deleteToken(getMessaging(app)) } catch {}
+    try { await api('/notificacoes', { method: 'POST', body: { acao: 'remover', token } }) }
+    catch (err) { console.warn('remover aparelho no servidor', err) }
+    try { await deleteToken(getMessaging(app)) }
+    catch (err) { console.warn('apagar token do aparelho', err) }
   }
-  try { localStorage.removeItem(CHAVE_TOKEN) } catch {}
+  try { localStorage.removeItem(CHAVE_TOKEN) } catch { /* armazenamento bloqueado */ }
 }
 
 export async function testarNotificacao() {
@@ -62,5 +64,5 @@ export async function notificarLocal(titulo, corpo, tag) {
     await registro.showNotification(titulo, {
       body: corpo, tag, icon: '/img/favicon_io/android-chrome-192x192.png', data: { url: '/admin/dashboard' },
     })
-  } catch {}
+  } catch (err) { console.warn('notificação local', err) }
 }
