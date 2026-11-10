@@ -1,0 +1,102 @@
+/* CSS da página (o que o kit deixa para cada página). Só classes próprias: carregado junto com o
+   resto do app, não pode mexer no painel admin. "html[data-type]" só existe nas páginas públicas
+   e dá a estas regras peso para vencer o CSS do kit, que é carregado depois. */
+
+/* O Tailwind do projeto tem uma classe start-N (deslocamento) com o mesmo nome da start-N do kit (coluna) */
+html[data-type] [class*="start-"] { inset-inline-start: auto; }
+
+/* Logo da marca no cabeçalho e no rodapé (o arquivo do cliente no lugar da marca do kit) */
+.nav__logo > img { height: 40px; width: auto; display: block; }
+.footer__logo { height: 48px; width: auto; display: block; }
+
+/* "Carrinho" no cabeçalho: um botão com a cara dos links do cabeçalho */
+.nav__carrinho { background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }
+
+/* Hero no celular: a prateleira em 4:3, para o hero caber na primeira tela */
+@media (max-width: 639px) {
+  html[data-type] .hero--product .hero__stage { aspect-ratio: 4 / 3; }
+}
+
+/* A linha: no tablet, quatro por linha numa tela só (dois por linha ocupariam quatro linhas) */
+@media (min-width: 640px) and (max-width: 1023px) {
+  html[data-type] #linha { --h: 1; }
+  html[data-type] #linha > .wrap { display: flex; flex-direction: column; row-gap: var(--s-5); }
+  html[data-type] #linha .grid > .tile.span-3 { grid-column: auto / span 3; }
+  /* quatro cartões estreitos: o preço embaixo do nome */
+  html[data-type] #linha .tile__head { flex-direction: column; align-items: flex-start; }
+}
+
+/* Atacado: o texto à esquerda, a foto alta à direita, da altura do texto */
+.atacado__alto, .perguntas__foto { margin: 0; overflow: clip; border-radius: var(--r-lg); }
+.atacado__alto > img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; }
+/* o laranja da marca um tom mais claro na faixa: o texto escuro em cima precisa de 7:1 */
+html[data-type] #atacado { --p-accent: #E58A4E; }
+@media (min-width: 1024px) {
+  /* a foto fora do cálculo da altura: quem dá a altura da linha é o texto */
+  html[data-type] .atacado { align-items: stretch; }
+  /* a altura útil da faixa (uma tela, menos o respiro de cima e de baixo) */
+  .atacado__alto { position: relative; min-height: calc(100svh - 192px); }
+  .atacado__alto > img { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  /* uma tela: o texto e, embaixo, a foto mais baixa */
+  .atacado__alto > img { aspect-ratio: 4 / 3; object-position: 50% 30%; }
+}
+@media (max-width: 639px) {
+  .atacado__alto > img { aspect-ratio: 4 / 3; object-position: 50% 35%; }
+  /* rodapé numa tela: ficam Produtos e Contato; Atacado e Sobre estão no menu, o Instagram na página Contato */
+  .footer__lede, .footer__col--menu { display: none; }
+}
+
+/* Perguntas: a foto embaixo do texto, na largura da coluna; abaixo de 1024 a seção fica só com as perguntas */
+.perguntas__foto > img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+@media (min-width: 1024px) and (max-width: 1279px) { .perguntas__foto > img { aspect-ratio: 1; } }
+@media (min-width: 640px) and (max-width: 1023px) { .perguntas__foto { display: none; } }
+/* no celular: duas telas, as perguntas e a foto no fim */
+@media (max-width: 639px) {
+  html[data-type] #perguntas { --hm: 2; }
+  html[data-type] #perguntas .perguntas__foto { order: 1; }
+  html[data-type] #linha .tile--portrait { --tile-ratio: 1; }
+}
+
+/* Sobre: a foto da equipe quadrada no desktop, para a seção não sobrar vazia em volta */
+@media (min-width: 1024px) { html[data-type] #sobre .develop { aspect-ratio: 1; } }
+
+/* nome e preço longos não alargam o cartão além da coluna */
+html[data-type] #linha .grid > .tile { min-width: 0; }
+
+/* Páginas internas (Produtos, Detalhe, Contato): a seção tem a altura do conteúdo, no mínimo uma tela.
+   shortcut: o kit pede seções de exatamente 1 ou 2 telas; a lista de produtos cresce com o catálogo. */
+html[data-type] main > section.secao-livre { height: auto; min-height: 100svh; }
+.secao-livre .section-head--row { margin-bottom: var(--s-7); }
+.secao-livre .section-head--row > div { display: grid; gap: var(--s-4); }
+
+/* Produto sem foto: o logo inteiro, sem corte */
+.tile__media--logo > img { object-fit: contain; padding: 15%; }
+
+/* Detalhe do produto */
+.trilha { display: flex; gap: var(--s-3); margin-bottom: var(--s-6); }
+.trilha a { text-decoration: underline; text-underline-offset: 3px; }
+.detalhe__preco { font: var(--display-weight) var(--t-stat)/1.1 var(--font-display); letter-spacing: var(--display-tracking); }
+.detalhe__foto { aspect-ratio: 4 / 5; }
+.qtd { display: grid; gap: var(--s-2); }
+.qtd__controle { display: flex; align-items: center; gap: var(--s-3); }
+html[data-type] .qtd__botao { width: 44px; padding: 0; justify-content: center; }
+.qtd__valor { min-width: 3ch; text-align: center; font-size: var(--t-lead); font-variant-numeric: tabular-nums; }
+.rows__acao { grid-column: 1 / -1; justify-self: start; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+
+/* Contato: o mesmo grid do formulário do kit, sem o script de envio dele (aqui o envio é pelo EmailJS) */
+.form-contato { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); align-content: start; }
+.form-contato > :is(.field--full, .btn-row, p) { grid-column: 1 / -1; }
+@media (max-width: 639px) { .form-contato { grid-template-columns: minmax(0, 1fr); } }
+
+/* Contatos no celular: o nome em cima do valor (o e-mail não cabe ao lado) */
+@media (max-width: 639px) {
+  html[data-type] .contato__rows > li { grid-template-columns: minmax(0, 1fr); row-gap: var(--s-1); }
+  html[data-type] .contato__rows .rows__value { grid-column: 1; grid-row: auto; max-width: none; justify-self: start; text-align: start; }
+}
+
+/* Celular: o link que fica sozinho numa linha ocupa a coluna toda, com a seta na ponta */
+@media (max-width: 639px) {
+  html[data-type] main :is(p, .section-head) > a.link { display: flex; width: 100%; justify-content: space-between; }
+}

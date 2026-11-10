@@ -5,6 +5,7 @@ import ErroInesperado  from './components/ErroInesperado.jsx'
 import { CartProvider } from './components/context/CartContext.jsx'
 import Cart            from './components/Cart.jsx'
 import Home            from './pages/Home.jsx'
+import LayoutPublico   from './kit/LayoutPublico.jsx'
 import Produtos        from './pages/Produtos.jsx'
 import ProdutoDetalhe  from './pages/ProdutoDetalhe.jsx'
 import Contato         from './pages/Contato.jsx'
@@ -41,10 +42,13 @@ export default function App() {
           <Cart />
           <Suspense fallback={<Carregando />}>
             <Routes>
-              <Route path="/"                element={<Home />} />
-              <Route path="/produtos"        element={<Produtos />} />
-              <Route path="/produtos/:id"    element={<ProdutoDetalhe />} />
-              <Route path="/contato"         element={<Contato />} />
+              {/* Páginas com o visual do kit de design (public/kit), ligado só aqui dentro */}
+              <Route element={<LayoutPublico />}>
+                <Route path="/"              element={<Home />} />
+                <Route path="/produtos"      element={<Produtos />} />
+                <Route path="/produtos/:id"  element={<ProdutoDetalhe />} />
+                <Route path="/contato"       element={<Contato />} />
+              </Route>
               <Route path="/admin"           element={<AdminLogin />} />
               <Route path="/admin/dashboard" element={<Dashboard />} />
             </Routes>

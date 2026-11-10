@@ -6,3 +6,5 @@ dist-ssr/
 .env.*
 .DS_Store
 .vercel
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
