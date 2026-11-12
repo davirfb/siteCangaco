@@ -4,6 +4,7 @@ import Modal from '../../components/Modal.jsx'
 import { useEvento } from '../../hooks/useEvento.js'
 import { formatarDocumento, nomeExibicao, filtrarClientes, ordenarClientes } from '../../lib/clientes.js'
 import { gerarPedidoPDF } from '../../utils/gerarPDF.js'
+import { comFardos } from '../../lib/pedidos.js'
 import { linkWhatsApp } from '../../lib/contato.js'
 import { brl, dataBR } from '../../../shared/formato.js'
 import { notaAutorizada, notaFalhou, ACAO_PEDIDO as ACAO } from '../../../shared/regras.js'
@@ -79,7 +80,7 @@ export function ModalConcluir({ pedido, onClose, onConcluido }) {
 }
 
 /* ── Detalhe do pedido ── */
-export function ModalPedido({ pedido: inicial, info, formas, onClose, onAtualizar, onEditar, onConcluir, onNota, showToast }) {
+export function ModalPedido({ pedido: inicial, info, formas, produtos = [], onClose, onAtualizar, onEditar, onConcluir, onNota, showToast }) {
   const [pedido, setPedido] = useState(inicial)
   const [carregando, setCarregando] = useState(true)
   const [acao, setAcao] = useState('')
@@ -117,7 +118,7 @@ export function ModalPedido({ pedido: inicial, info, formas, onClose, onAtualiza
 
   const nomeCli = info.nome
   const pdf = () => gerarPedidoPDF({
-    cliente: nomeCli, cnpj: formatarDocumento(pedido.cliente?.numeroDocumento), itens: pedido.itens ?? [],
+    cliente: nomeCli, cnpj: formatarDocumento(pedido.cliente?.numeroDocumento), itens: comFardos(pedido.itens, produtos),
     total: pedido.total, obs: pedido.obs, numero: pedido.numero, data: pedido.data, titulo: 'PEDIDO',
   })
   function whatsapp() {

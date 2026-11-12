@@ -10,7 +10,7 @@ import { gerarPedidoPDF, gerarPedidosPDF, gerarResumoProducaoPDF } from '../../u
 import { abrirNoCriarPedido, clienteParaPedido } from '../../lib/criarPedido.js'
 import { BadgeNota, FluxoNota } from './NotaFiscal.jsx'
 import { SITUACAO_COR, Chips, ModalConcluir, ModalPedido, FiltroClientes } from './ModaisPedido.jsx'
-import { somarProducao, prazoEmDias, ordemPedidos as ordem } from '../../lib/pedidos.js'
+import { somarProducao, prazoEmDias, comFardos, ordemPedidos as ordem } from '../../lib/pedidos.js'
 import { brl, dataBR, dataISO as hojeISO, dataHoraBR, semAcento } from '../../../shared/formato.js'
 import { ACAO_PEDIDO as ACAO } from '../../../shared/regras.js'
 import { inputCls } from '../../components/estilos.js'
@@ -163,7 +163,7 @@ export default function SecaoPedidos({ showToast, irPara, produtos = [] }) {
       gerarPedidosPDF(lista.map(p => {
         const c = porId[p.id] ?? p
         return {
-          cliente: infoCliente(c).nome, cnpj: formatarDocumento(c.cliente?.numeroDocumento), itens: c.itens ?? [],
+          cliente: infoCliente(c).nome, cnpj: formatarDocumento(c.cliente?.numeroDocumento), itens: comFardos(c.itens, produtos),
           total: c.total, obs: c.obs, numero: c.numero, data: c.data, situacao: c.situacaoNome, titulo: 'PEDIDO',
         }
       }), { descricao, arquivo })
@@ -174,7 +174,7 @@ export default function SecaoPedidos({ showToast, irPara, produtos = [] }) {
   function pdfOrcamento(o) {
     gerarPedidoPDF({
       cliente: nomeExibicao(o.cliente) || o.cliente?.nome, cnpj: formatarDocumento(o.cliente?.numeroDocumento),
-      itens: o.itens, total: o.total, obs: o.obs, titulo: 'ORÇAMENTO',
+      itens: comFardos(o.itens, produtos), total: o.total, obs: o.obs, titulo: 'ORÇAMENTO',
       data: o.atualizadoEm ? hojeISO(0, o.atualizadoEm) : undefined,
     })
   }
@@ -415,7 +415,7 @@ export default function SecaoPedidos({ showToast, irPara, produtos = [] }) {
       )}
 
       {detalhe && (
-        <ModalPedido pedido={detalhe} info={infoCliente(detalhe)} formas={formas}
+        <ModalPedido pedido={detalhe} info={infoCliente(detalhe)} formas={formas} produtos={produtos}
                      onClose={() => setDetalheId(null)} onAtualizar={atualizarPedido} onEditar={editarPedido}
                      onConcluir={p => setConcluirId(p.id)}
                      onNota={(p, tipo) => setFluxoNota({ id: p.id, tipo })}

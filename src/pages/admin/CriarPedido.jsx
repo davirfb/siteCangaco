@@ -187,7 +187,8 @@ function FormularioPedido({ produtos, showToast }) {
   function snapshot(extra) {
     return {
       cliente: nomeCliente, cnpj: formatarDocumento(cliente?.numeroDocumento ?? ''), celular: cliente?.celular ?? '',
-      itens: itens.map(it => ({ ...it, quantidade: valorOuZero(it.quantidade), precoUnitario: valorOuZero(it.precoUnitario) })),
+      // qtdFardo: o fardo deste pedido (pode ter sido personalizado), para o PDF mostrar a quantidade em fardos
+      itens: itens.map(it => ({ ...it, quantidade: valorOuZero(it.quantidade), precoUnitario: valorOuZero(it.precoUnitario), qtdFardo: fardoDe(it.produtoId) })),
       total, obs, ...extra,
     }
   }

@@ -300,6 +300,20 @@ function dataExtenso(iso) {
 }
 
 // Desenha um pedido/orçamento a partir da página atual (quebra página se tiver muitos itens)
+// Quantidade em fardos completos + unidades soltas (ex.: 27 un em fardos de 12 → 2 fardos e 3 un)
+export function dividirEmFardos(quantidade, qtdFardo) {
+  const fardos = Math.floor(quantidade / qtdFardo)
+  return { fardos, resto: Math.round((quantidade - fardos * qtdFardo) * 1000) / 1000 }
+}
+
+// "2 fardos", "2 fardos + 3 un", ou null se o produto não tem fardo ou não chega a um
+export function textoFardos(quantidade, qtdFardo) {
+  if (!(qtdFardo > 1)) return null
+  const { fardos, resto } = dividirEmFardos(Number(quantidade) || 0, qtdFardo)
+  if (fardos < 1) return null
+  return `${fardos} fardo${fardos > 1 ? 's' : ''}${resto ? ` + ${String(resto).replace('.', ',')} un` : ''}`
+}
+
 function desenharPedido(doc, { cliente, cnpj, itens, total, obs, titulo = 'PEDIDO', numero, data, situacao }) {
   // ── Cabeçalho ──
   doc.setFillColor(...COR_PRIMARY)
@@ -372,7 +386,14 @@ function desenharPedido(doc, { cliente, cnpj, itens, total, obs, titulo = 'PEDID
 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(15)
-    doc.text(String(it.quantidade), 138, y + 10.5, { align: 'center' })
+    const fardos = textoFardos(it.quantidade, it.qtdFardo)
+    doc.text(String(it.quantidade), 138, y + (fardos ? 8 : 10.5), { align: 'center' })
+    if (fardos) {
+      doc.setFontSize(7) // cabe "12 fardos + 11 un" sem encostar no preço unitário
+      doc.setTextColor(...COR_LIGHT)
+      doc.text(fardos, 138, y + 13.5, { align: 'center' })
+      doc.setTextColor(...COR_DARK)
+    }
 
     doc.setFontSize(14)
     doc.setTextColor(...COR_LIGHT)
@@ -672,8 +693,7 @@ export function gerarResumoProducaoPDF({ produtos, pedidos, descricao = 'Pedidos
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9)
     if (p.qtdFardo > 1) {
-      const f = Math.floor(p.quantidade / p.qtdFardo)
-      const resto = p.quantidade % p.qtdFardo
+      const { fardos: f, resto } = dividirEmFardos(p.quantidade, p.qtdFardo)
       doc.text(`${f} × ${p.qtdFardo}${resto ? ` + ${resto} un` : ''}`, 160, y + 6, { align: 'right' })
     } else doc.text('—', 160, y + 6, { align: 'right' })
     doc.setTextColor(...COR_LIGHT)
