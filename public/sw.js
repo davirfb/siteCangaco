@@ -4,7 +4,8 @@
 // - Fontes e ícones (CDN) e fotos do Cloudinary: usa a cópia e atualiza em segundo plano.
 // - /api e Firebase: nunca passam pelo cache (dados ficam a cargo do app).
 
-const VERSAO = 'cangaco-v2'
+// v3: descarta caches que guardaram HTML no lugar de um arquivo de /assets
+const VERSAO = 'cangaco-v3'
 const SHELL = ['/', '/index.html']
 
 self.addEventListener('install', e => {
@@ -45,7 +46,9 @@ self.addEventListener('fetch', e => {
     if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/img/')) {
       e.respondWith(
         caches.match(req).then(salvo => salvo || fetch(req).then(resp => {
-          if (resp.ok) { const copia = resp.clone(); caches.open(VERSAO).then(c => c.put(req, copia)) }
+          // Durante uma publicação, um arquivo novo pode vir como a página HTML: nunca guardar isso
+          const ehHtml = (resp.headers.get('content-type') ?? '').includes('text/html')
+          if (resp.ok && !ehHtml) { const copia = resp.clone(); caches.open(VERSAO).then(c => c.put(req, copia)) }
           return resp
         }))
       )
