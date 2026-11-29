@@ -38,7 +38,7 @@ export default [
   // Código usado pelos dois lados: não depende de navegador nem de Node
   {
     files: ['shared/**/*.js'],
-    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { Intl: 'readonly', setTimeout: 'readonly' } },
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { Intl: 'readonly', setTimeout: 'readonly', URLSearchParams: 'readonly' } },
   },
 
   // Testes

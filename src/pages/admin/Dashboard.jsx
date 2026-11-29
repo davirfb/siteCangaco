@@ -208,6 +208,10 @@ export default function Dashboard() {
                 <span>{item.label}</span>
               </button>
             ))}
+            <Link to="/vendas" className="flex items-center gap-3 px-5 py-3 text-text-dark hover:text-primary hover:bg-gray-50 transition-colors">
+              <i className="fas fa-map-marked-alt w-5 text-center"></i>
+              <span>Prospecção</span>
+            </Link>
             <Link to="/" target="_blank" rel="noopener noreferrer"
                   className="flex items-center gap-3 px-5 py-3 text-text-dark hover:text-primary hover:bg-gray-50 transition-colors">
               <i className="fas fa-external-link-alt w-5 text-center"></i>
@@ -294,6 +298,9 @@ export default function Dashboard() {
                 <i className={`fas ${item.icon} w-5 text-center`}></i>{item.label}
               </button>
             ))}
+            <Link to="/vendas" className="w-full flex items-center gap-3 px-4 py-3.5 border-b border-gray-100 text-text-dark bg-white">
+              <i className="fas fa-map-marked-alt w-5 text-center"></i>Prospecção
+            </Link>
             <button onClick={sair} className="w-full flex items-center gap-3 px-4 py-3.5 text-left cursor-pointer border-none bg-white text-red-500">
               <i className="fas fa-sign-out-alt w-5 text-center"></i>Sair
             </button>

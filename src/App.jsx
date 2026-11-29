@@ -24,6 +24,7 @@ function FaixaManutencao() {
 // O painel só é baixado por quem abre /admin: o site público fica bem mais leve
 const AdminLogin = lazy(() => import('./pages/admin/Login.jsx'))
 const Dashboard  = lazy(() => import('./pages/admin/Dashboard.jsx'))
+const Prospeccao = lazy(() => import('./pages/vendas/Mapa.jsx'))
 
 function Carregando() {
   return (
@@ -51,6 +52,7 @@ export default function App() {
               </Route>
               <Route path="/admin"           element={<AdminLogin />} />
               <Route path="/admin/dashboard" element={<Dashboard />} />
+              <Route path="/vendas"          element={<Prospeccao />} />
             </Routes>
           </Suspense>
         </BrowserRouter>

@@ -42,13 +42,15 @@ export function criarFirestoreFalso() {
     return ref
   }
 
-  function consulta(nome, filtros = [], limite = Infinity) {
+  function consulta(nome, filtros = [], limite = Infinity, ordem = null) {
     return {
-      where: (c, op, v) => consulta(nome, [...filtros, [c, op, v]], limite),
-      limit: n => consulta(nome, filtros, n),
+      where: (c, op, v) => consulta(nome, [...filtros, [c, op, v]], limite, ordem),
+      limit: n => consulta(nome, filtros, n, ordem),
+      orderBy: (c, dir = 'asc') => consulta(nome, filtros, limite, [c, dir]),
       async get() {
         const docs = [...col(nome).entries()]
           .filter(([, d]) => filtros.every(([c, op, v]) => (op === '==' ? campo(d, c) === v : true)))
+          .sort(([, a], [, b]) => (ordem ? (campo(a, ordem[0]) > campo(b, ordem[0]) ? 1 : -1) * (ordem[1] === 'desc' ? -1 : 1) : 0))
           .slice(0, limite)
           .map(([id, d]) => ({ id, ref: docRef(nome, id), exists: true, data: () => copia(d) }))
         return { empty: !docs.length, docs, size: docs.length }
