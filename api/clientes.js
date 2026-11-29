@@ -39,12 +39,23 @@ function camposSite(c) {
 
 const pick = (obj, campos) => Object.fromEntries(campos.filter(k => obj?.[k] !== undefined).map(k => [k, obj[k]]))
 
+// Ficha completa vem do Bling (fonte mais nova: salvar sobrescreve o Bling com o formulário).
+// Com o Bling fora do ar ou desconectado, devolve a última ficha guardada no Firestore.
 async function detalhe(id) {
-  const [{ data }, snap] = await Promise.all([
-    blingFetch(`/contatos/${id}`),
-    colClientes().doc(String(id)).get(),
-  ])
-  await colClientes().doc(String(id)).set(paraCache(data), { merge: true })
+  const ref = colClientes().doc(String(id))
+  const snapP = ref.get()
+  let data
+  try {
+    ({ data } = await blingFetch(`/contatos/${id}`))
+  } catch (err) {
+    if (err.status && err.status < 500 && err.status !== 409) throw err
+    const salvo = (await snapP).data()
+    if (!salvo?.ficha) throw err
+    return { ...salvo.ficha, id: String(id), ...camposSite(salvo), offline: true }
+  }
+  const snap = await snapP
+  const ficha = { ...pick(data, CAMPOS_FORM), endereco: { geral: data.endereco?.geral ?? {} } }
+  await ref.set({ ...paraCache(data), ficha }, { merge: true })
   return { ...data, ...camposSite(snap.data()) }
 }
 
@@ -187,7 +198,7 @@ export default rota(['GET', 'POST'], async (req, res) => {
     const consulta = desde ? colClientes().where('atualizadoEm', '>', Timestamp.fromMillis(desde)) : colClientes()
     const [snap, gruposSnap, ultimaEm] = await Promise.all([consulta.get(), colGrupos().get(), ultimaSincronizacao()])
     const clientes = snap.docs.map(d => {
-      const { sincronizadoEm: _sincronizadoEm, atualizadoEm: _atualizadoEm, ...dados } = d.data()
+      const { sincronizadoEm: _sincronizadoEm, atualizadoEm: _atualizadoEm, ficha: _ficha, ...dados } = d.data()
       return { id: d.id, ...dados }
     })
     const grupos = gruposSnap.docs.map(d => ({ id: d.id, destaques: [], ...d.data() }))

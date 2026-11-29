@@ -102,6 +102,27 @@ describe('clientes', () => {
     expect(String(reenvio.corpo.id)).toBe(String(primeiro.corpo.id))
     expect(postsContato()).toHaveLength(1)
   })
+  it('ficha do cliente: com o Bling fora do ar, devolve a última cópia do Firestore', async () => {
+    const { HttpError } = await import('../api/_lib/auth.js')
+    bling.responder = () => ({ data: { id: '600', nome: 'Mercado Bom', ie: '123', endereco: { geral: { municipio: 'Recife' } } } })
+    const ok = await chamar(clientes, { token: 'admin', method: 'GET', query: { id: '600' } })
+    expect(ok.corpo.offline).toBeUndefined()
+
+    bling.responder = () => new HttpError(502, 'Bling fora do ar')
+    const r = await chamar(clientes, { token: 'admin', method: 'GET', query: { id: '600' } })
+    expect(r.statusCode).toBe(200)
+    expect(r.corpo).toMatchObject({ id: '600', nome: 'Mercado Bom', ie: '123', offline: true, endereco: { geral: { municipio: 'Recife' } } })
+
+    // Sem cópia guardada, o erro do Bling continua aparecendo
+    const semCopia = await chamar(clientes, { token: 'admin', method: 'GET', query: { id: '601' } })
+    expect(semCopia.statusCode).toBe(502)
+    // Cliente que não existe no Bling (404) não volta da cópia
+    bling.responder = () => new HttpError(404, 'não encontrado')
+    expect((await chamar(clientes, { token: 'admin', method: 'GET', query: { id: '600' } })).statusCode).toBe(404)
+    // A lista não carrega a ficha inteira
+    const lista = await chamar(clientes, { token: 'admin', method: 'GET', query: {} })
+    expect(lista.corpo.clientes.find(c => c.id === '600').ficha).toBeUndefined()
+  })
   it('grupo com cliente de id inválido → 400', async () => {
     const r = await chamar(clientes, { token: 'admin', body: { acao: 'grupo_salvar', grupo: { nome: 'Rede', clienteIds: ['abc'] } } })
     expect(r.statusCode).toBe(400)

@@ -363,11 +363,12 @@ function FormCliente({ id, inicial, grupos, onClose, onSaved, showToast }) {
 export function ModalCliente({ id, grupos, onClose, onSaved, showToast }) {
   const [inicial, setInicial] = useState(id === 'novo' ? paraForm(null) : null)
   const [erro, setErro] = useState('')
+  const [offline, setOffline] = useState(false)
 
   useEffect(() => {
     if (id === 'novo') return
     api(`/clientes?id=${encodeURIComponent(id)}`)
-      .then(c => setInicial(paraForm(c)))
+      .then(c => { setOffline(!!c.offline); setInicial(paraForm(c)) })
       .catch(err => setErro(err.message))
   }, [id])
 
@@ -375,6 +376,11 @@ export function ModalCliente({ id, grupos, onClose, onSaved, showToast }) {
     <Modal titulo={id === 'novo' ? 'Novo Cliente' : 'Editar Cliente'} onClose={onClose}
            confirmarAoFechar={() => inicial && mudou(lerRascunho(`rascunho:cliente:${id}`, inicial), inicial)
              ? 'Fechar sem salvar? O que foi digitado será perdido.' : null}>
+      {offline && (
+        <div className="m-5 mb-0 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg px-4 py-3 text-sm" role="status">
+          Bling fora do ar: mostrando a última cópia salva no site. Para salvar alterações, espere o Bling voltar.
+        </div>
+      )}
       {erro && <div className="m-5 bg-red-50 text-red-700 border border-red-200 rounded-lg px-4 py-3 text-sm">{erro}</div>}
       {!erro && !inicial && (
         <div className="flex items-center justify-center gap-3 py-16 text-primary">
