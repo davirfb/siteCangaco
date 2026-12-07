@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { gerarCatalogoPDF } from '../../utils/gerarPDF.js'
 import { brl } from '../../../shared/formato.js'
 import { visivelNoSite } from '../../../shared/regras.js'
+import Modal from '../../components/Modal.jsx'
+import { useRascunho } from '../../hooks/useRascunho.js'
 
 // Telas "Catálogo" e "Site" do painel. Os dados e as janelas de edição ficam no Dashboard.
 
@@ -24,24 +26,90 @@ export function ErroCarga({ recarregar }) {
   )
 }
 
+// Escolhe o tipo de catálogo e quais produtos entram no PDF.
+// Guarda os DESmarcados: produto novo já entra marcado.
+function ModalCatalogoPDF({ produtos, onClose }) {
+  const [soAtacado, setSoAtacado] = useRascunho('admin:catalogoPDF:soAtacado', false)
+  const [fora, setFora] = useRascunho('admin:catalogoPDF:fora', [])
+  const [gerando, setGerando] = useState(false)
+
+  const lista = produtos.filter(p => p.ativo !== false && (!soAtacado || p.precoAtacado != null))
+  const marcados = lista.filter(p => !fora.includes(p.id))
+  const alternar = id => setFora(f => f.includes(id) ? f.filter(x => x !== id) : [...f, id])
+  const idsLista = lista.map(p => p.id)
+
+  async function gerar() {
+    setGerando(true)
+    try { await gerarCatalogoPDF(marcados, { soAtacado }); onClose() }
+    finally { setGerando(false) }
+  }
+
+  const aba = ativo => `flex-1 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer border-none ${ativo ? 'bg-primary text-white' : 'bg-gray-100 text-text-dark hover:bg-gray-200'}`
+
+  return (
+    <Modal titulo="Catálogo em PDF" onClose={onClose} largura="max-w-lg">
+      <div className="flex flex-col gap-4">
+        <div className="flex gap-2" role="group" aria-label="Tipo de catálogo">
+          <button type="button" className={aba(!soAtacado)} aria-pressed={!soAtacado} onClick={() => setSoAtacado(false)}>Varejo</button>
+          <button type="button" className={aba(soAtacado)} aria-pressed={soAtacado} onClick={() => setSoAtacado(true)}>Só atacado</button>
+        </div>
+        <p className="text-xs text-gray-500 -mt-2">
+          {soAtacado
+            ? 'Mostra o preço de atacado (ADM) e o fardo. Só aparecem produtos com preço de atacado.'
+            : 'Mostra o preço de varejo e, em destaque, as faixas de atacado do site.'}
+        </p>
+
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-gray-500">{marcados.length} de {lista.length} selecionado{lista.length !== 1 ? 's' : ''}</span>
+          <div className="flex gap-3">
+            <button type="button" onClick={() => setFora(f => f.filter(id => !idsLista.includes(id)))}
+                    className="text-primary font-semibold bg-transparent border-none cursor-pointer">Marcar todos</button>
+            <button type="button" onClick={() => setFora(f => [...new Set([...f, ...idsLista])])}
+                    className="text-gray-500 font-semibold bg-transparent border-none cursor-pointer">Desmarcar todos</button>
+          </div>
+        </div>
+
+        <div className="max-h-[50vh] overflow-y-auto border border-gray-100 rounded-xl divide-y divide-gray-100">
+          {lista.length === 0 && <p className="p-4 text-sm text-gray-400 text-center">Nenhum produto com preço de atacado.</p>}
+          {lista.map(p => (
+            <label key={p.id} className="flex items-center gap-3 p-3 cursor-pointer hover:bg-gray-50">
+              <input type="checkbox" checked={!fora.includes(p.id)} onChange={() => alternar(p.id)}
+                     className="w-4 h-4 accent-[var(--color-primary)] shrink-0" />
+              <img src={p.imagem || '/img/logocacto.svg'} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0"
+                   onError={e => { e.target.src = '/img/logocacto.svg' }} />
+              <span className="flex-1 min-w-0 text-sm text-text-dark truncate">{p.nome}</span>
+              <span className={`text-sm font-bold shrink-0 ${soAtacado ? 'text-green-700' : 'text-primary'}`}>
+                {brl(soAtacado ? p.precoAtacado : p.preco)}
+              </span>
+            </label>
+          ))}
+        </div>
+
+        <button type="button" onClick={gerar} disabled={gerando || marcados.length === 0}
+                className="flex items-center justify-center gap-2 bg-primary text-white py-3 rounded-xl font-semibold text-sm hover:bg-dark-brown transition-colors cursor-pointer border-none disabled:opacity-50 disabled:cursor-not-allowed">
+          <i className={`fas ${gerando ? 'fa-spinner fa-spin' : 'fa-file-pdf'}`}></i>
+          {gerando ? 'Gerando…' : `Gerar PDF (${marcados.length} produto${marcados.length !== 1 ? 's' : ''})`}
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
 export function SecaoCatalogo({ produtos, carregando, erroCarga, recarregar, setModalProduto, setModalConfirmar }) {
-  const [gerandoPDF, setGerandoPDF] = useState(false)
+  const [modalPDF, setModalPDF] = useState(false)
   return (
     <>
+      {modalPDF && <ModalCatalogoPDF produtos={produtos} onClose={() => setModalPDF(false)} />}
       <div className="flex items-center justify-between mb-5 gap-3 flex-wrap">
         <h2 className="text-xl font-bold text-text-dark">Catálogo</h2>
         <div className="flex gap-2">
           <button
-            onClick={async () => {
-              setGerandoPDF(true)
-              try { await gerarCatalogoPDF(produtos.filter(p => p.ativo !== false)) }
-              finally { setGerandoPDF(false) }
-            }}
-            disabled={gerandoPDF || produtos.length === 0}
+            onClick={() => setModalPDF(true)}
+            disabled={produtos.length === 0}
             className="flex items-center gap-2 bg-white border-2 border-primary text-primary px-3 py-2 rounded-lg font-semibold text-sm hover:bg-primary hover:text-white transition-colors cursor-pointer disabled:opacity-50"
           >
-            <i className={`fas ${gerandoPDF ? 'fa-spinner fa-spin' : 'fa-file-pdf'}`}></i>
-            <span className="hidden sm:inline">{gerandoPDF ? 'Gerando…' : 'Catálogo PDF'}</span>
+            <i className="fas fa-file-pdf"></i>
+            <span className="hidden sm:inline">Catálogo PDF</span>
           </button>
           <button onClick={() => setModalProduto('novo')}
                   className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg font-semibold text-sm hover:bg-dark-brown transition-colors cursor-pointer border-none">

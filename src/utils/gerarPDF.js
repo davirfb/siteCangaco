@@ -1,5 +1,6 @@
 import { brl, dataISO } from '../../shared/formato.js'
 import { jsPDF } from "jspdf";
+import { fotoCloudinary } from "../kit/fotos.js";
 
 const COR_PRIMARY = [210, 105, 30];
 const COR_CREAM = [253, 248, 220];
@@ -12,25 +13,30 @@ const W = 210;
 const H = 297;
 const MARGIN = 14;
 
-async function imgParaBase64(url, formato = "jpeg") {
+// max em px: 1000 dá ~450 dpi na foto de 55 mm do catálogo
+async function imgParaBase64(url, formato = "jpeg", max = 1000) {
   if (!url || url.includes("logocacto.svg")) return null;
+  url = fotoCloudinary(url, max);
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
       try {
         const canvas = document.createElement("canvas");
-        const max = 400;
-        const ratio = Math.min(max / img.naturalWidth, max / img.naturalHeight);
-        canvas.width = img.naturalWidth * ratio;
-        canvas.height = img.naturalHeight * ratio;
-        canvas
-          .getContext("2d")
-          .drawImage(img, 0, 0, canvas.width, canvas.height);
+        const ratio = Math.min(1, max / img.naturalWidth, max / img.naturalHeight);
+        canvas.width = Math.round(img.naturalWidth * ratio);
+        canvas.height = Math.round(img.naturalHeight * ratio);
+        const ctx = canvas.getContext("2d");
+        if (formato !== "png") {
+          // JPEG não tem transparência: sem fundo branco, PNG transparente vira preto
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         resolve(
           canvas.toDataURL(
             formato === "png" ? "image/png" : "image/jpeg",
-            0.85,
+            0.9,
           ),
         );
       } catch {
@@ -64,20 +70,23 @@ function rodape(doc) {
   );
 }
 
-function cabecalho(doc, pageNum) {
+function cabecalho(doc, pageNum, titulo) {
   doc.setFillColor(...COR_PRIMARY);
   doc.rect(0, 0, W, 16, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(9);
   doc.setFont("helvetica", "bold");
-  doc.text("Cangaço Alimentos — Catálogo de Produtos", MARGIN, 10.5);
+  doc.text(`Cangaço Alimentos — ${titulo}`, MARGIN, 10.5);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.text(`Página ${pageNum}`, W - MARGIN, 10.5, { align: "right" });
   rodape(doc);
 }
 
-export async function gerarCatalogoPDF(produtos) {
+// soAtacado: mostra o preço de atacado (ADM) e o fardo no lugar do varejo
+export async function gerarCatalogoPDF(produtos, { soAtacado = false } = {}) {
+  if (soAtacado) produtos = produtos.filter((p) => p.precoAtacado != null);
+  const tituloCat = soAtacado ? "Catálogo de Atacado" : "Catálogo de Produtos";
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const hoje = new Date().toLocaleDateString("pt-BR", {
     day: "2-digit",
@@ -86,85 +95,41 @@ export async function gerarCatalogoPDF(produtos) {
   });
   let pagina = 1;
 
-  // ── Capa ──────────────────────────────────────────────────────────────────
-
-  // Fundo cream
+  // ── Topo da 1ª página: logo + dados da empresa ────────────────────────────
+  const TOPO_H = 52;
   doc.setFillColor(...COR_CREAM);
-  doc.rect(0, 0, W, H, "F");
+  doc.rect(0, 0, W, TOPO_H, "F");
+  doc.setFillColor(...COR_PRIMARY);
+  doc.rect(0, TOPO_H - 1.5, W, 1.5, "F");
 
-  // Logo
-  const logoData = await imgParaBase64("/img/logocangaco.svg", "png");
+  const logoData = await imgParaBase64("/img/logocangaco.svg", "png", 600);
   if (logoData) {
-    doc.addImage(logoData, "PNG", W / 2 - 50, 20, 100, 80);
+    const { width, height } = doc.getImageProperties(logoData);
+    const lw = 60;
+    const lh = Math.min(lw * (height / width), TOPO_H - 10);
+    doc.addImage(logoData, "PNG", MARGIN, (TOPO_H - 1.5 - lh) / 2, lh * (width / height), lh);
   }
 
-  // Título catálogo
+  const TX = MARGIN + 68;
   doc.setTextColor(...COR_PRIMARY);
-  doc.setFontSize(26);
   doc.setFont("helvetica", "bold");
-  doc.text("Catálogo de Produtos", MARGIN, 107);
+  doc.setFontSize(20);
+  doc.text(tituloCat, TX, 17);
 
-  // Linha decorativa
-  doc.setDrawColor(...COR_PRIMARY);
-  doc.setLineWidth(0.6);
-  doc.line(MARGIN, 111, MARGIN + 90, 111);
-
-  // Data e contagem
   doc.setTextColor(...COR_LIGHT);
-  doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
-  doc.text(`Gerado em ${hoje}`, MARGIN, 121);
+  doc.setFontSize(8.5);
   doc.text(
-    `${produtos.length} produto${produtos.length !== 1 ? "s" : ""} disponíve${produtos.length !== 1 ? "is" : "l"}`,
-    MARGIN,
-    130,
+    `${hoje}  ·  ${produtos.length} produto${produtos.length !== 1 ? "s" : ""} disponíve${produtos.length !== 1 ? "is" : "l"}`,
+    TX,
+    24,
   );
 
-  // Miniaturas de destaque (até 4 produtos)
-  const destaques = produtos.slice(0, 4);
-  if (destaques.length > 0) {
-    const boxW = (W - MARGIN * 2 - (destaques.length - 1) * 4) / destaques.length;
-    destaques.forEach((p, i) => {
-      const bx = MARGIN + i * (boxW + 4);
-      doc.setFillColor(255, 255, 255);
-      doc.setDrawColor(...COR_BORDER);
-      doc.setLineWidth(0.3);
-      doc.roundedRect(bx, 142, boxW, 34, 2, 2, "FD");
-      doc.setFontSize(7);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(...COR_DARK);
-      const nomeFit = doc.splitTextToSize(p.nome, boxW - 4);
-      doc.text(nomeFit[0], bx + boxW / 2, 153, { align: "center" });
-      doc.setFontSize(9);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(...COR_PRIMARY);
-      doc.text(brl(p.preco), bx + boxW / 2, 166, { align: "center" });
-    });
-  }
-
-  // Caixa de contato
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(...COR_BORDER);
-  doc.setLineWidth(0.4);
-  doc.roundedRect(MARGIN, 196, W - MARGIN * 2, 56, 3, 3, "FD");
-
-  doc.setFontSize(12);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(...COR_PRIMARY);
-  doc.text("Entre em Contato", W / 2, 211, { align: "center" });
-
-  doc.setDrawColor(...COR_BORDER);
-  doc.setLineWidth(0.3);
-  doc.line(MARGIN + 12, 215, W - MARGIN - 12, 215);
-
-  doc.setFontSize(9.5);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(...COR_LIGHT);
-  doc.text("empresacangaco@gmail.com", W / 2, 225, { align: "center" });
-  doc.text("WhatsApp: (61) 98427-4420  ·  (61) 99377-9722", W / 2, 234, {
-    align: "center",
-  });
-  doc.text("Instagram: @cangaco.br", W / 2, 243, { align: "center" });
+  doc.setTextColor(...COR_DARK);
+  doc.setFontSize(9);
+  doc.text("WhatsApp: (61) 98427-4420  ·  (61) 99377-9722", TX, 32);
+  doc.text("E-mail: empresacangaco@gmail.com", TX, 38);
+  doc.text("Instagram: @cangaco.br", TX, 44);
 
   rodape(doc);
 
@@ -176,15 +141,15 @@ export async function gerarCatalogoPDF(produtos) {
   const INFO_X = IMG_X + IMG_SZ + PAD * 2;
   const INFO_W = W - INFO_X - MARGIN - 2;
 
-  let y = 25;
+  let y = TOPO_H + 6;
 
   for (let i = 0; i < produtos.length; i++) {
     const p = produtos[i];
 
-    if (i === 0 || y + CARD_H > H - 18) {
+    if (y + CARD_H > H - 18) {
       doc.addPage();
       pagina++;
-      cabecalho(doc, pagina);
+      cabecalho(doc, pagina, tituloCat);
       y = 22;
     }
 
@@ -194,18 +159,16 @@ export async function gerarCatalogoPDF(produtos) {
     doc.setLineWidth(0.3);
     doc.roundedRect(MARGIN, y, W - MARGIN * 2, CARD_H, 3, 3, "FD");
 
-    // Imagem com padding interno
+    // Imagem com padding interno, sem distorcer: cabe inteira no quadrado e fica centralizada
     const imgData = await imgParaBase64(p.imagem);
     const imgY = y + (CARD_H - IMG_SZ) / 2;
     if (imgData) {
-      doc.addImage(
-        imgData,
-        "JPEG",
-        IMG_X + PAD,
-        imgY,
-        IMG_SZ - PAD,
-        IMG_SZ - PAD,
-      );
+      const LADO = IMG_SZ - PAD;
+      const { width, height } = doc.getImageProperties(imgData);
+      const esc = Math.min(LADO / width, LADO / height);
+      const iw = width * esc;
+      const ih = height * esc;
+      doc.addImage(imgData, "JPEG", IMG_X + PAD + (LADO - iw) / 2, imgY + (LADO - ih) / 2, iw, ih);
     } else {
       doc.setFillColor(245, 240, 235);
       doc.roundedRect(IMG_X + PAD, imgY, IMG_SZ - PAD, IMG_SZ - PAD, 2, 2, "F");
@@ -238,6 +201,33 @@ export async function gerarCatalogoPDF(produtos) {
       iy += linhas.slice(0, 2).length * 4.5 + 2;
     }
 
+    if (soAtacado) {
+      doc.setFontSize(7.5);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...COR_GREEN);
+      doc.text("PREÇO DE ATACADO", INFO_X, iy + 1);
+      doc.setFontSize(17);
+      doc.setTextColor(21, 128, 61);
+      doc.text(brl(p.precoAtacado), INFO_X, iy + 8.5);
+      const larg = doc.getTextWidth(brl(p.precoAtacado));
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.text("/ un", INFO_X + larg + 1.5, iy + 8.5);
+      iy += 16;
+      if (p.qtdFardo > 1) {
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(...COR_DARK);
+        doc.text(
+          `Fardo com ${p.qtdFardo} un  ·  ${brl(p.precoAtacado * p.qtdFardo)} o fardo`,
+          INFO_X,
+          iy,
+        );
+      }
+      y += CARD_H + 5;
+      continue;
+    }
+
     // Preço
     doc.setFontSize(17);
     doc.setFont("helvetica", "bold");
@@ -259,36 +249,45 @@ export async function gerarCatalogoPDF(produtos) {
       iy += 5;
     }
 
-    // Divisória + atacado
+    // Atacado em destaque: quadro verde com as faixas
     if (p.atacado?.length > 0) {
-      doc.setDrawColor(...COR_BORDER);
-      doc.setLineWidth(0.3);
-      doc.line(INFO_X, iy, W - MARGIN - 2, iy);
-      iy += 4.5;
-
-      doc.setFontSize(7.5);
+      doc.setFontSize(10);
       doc.setFont("helvetica", "bold");
-      doc.setTextColor(...COR_DARK);
-      doc.text("Atacado:", INFO_X, iy);
-      let ax = INFO_X + 21;
+      const BOX_W = INFO_W - 5;
+      const maxX = INFO_X + BOX_W - 4;
+      const linhas = [[]];
+      let ax = INFO_X + 4;
       p.atacado.forEach((tier) => {
         const desc = Math.round((1 - tier.preco / Number(p.preco)) * 100);
-        const txt = `${tier.qtdMinima}+ un.: ${brl(tier.preco)} (-${desc}%)`;
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(...COR_GREEN);
-        if (ax + doc.getTextWidth(txt) > W - MARGIN - 2) {
-          iy += 5;
-          ax = INFO_X + 21;
-        }
-        doc.text(txt, ax, iy);
-        ax += doc.getTextWidth(txt) + 6;
+        const txt = `${tier.qtdMinima}+ un: ${brl(tier.preco)}${desc > 0 ? ` (-${desc}%)` : ""}`;
+        const w = doc.getTextWidth(txt);
+        if (linhas.at(-1).length && ax + w > maxX) { linhas.push([]); ax = INFO_X + 4; }
+        linhas.at(-1).push({ txt, x: ax });
+        ax += w + 7;
+      });
+
+      iy += 1;
+      const boxH = 9 + linhas.length * 5.5;
+      doc.setFillColor(220, 252, 231);
+      doc.setDrawColor(...COR_GREEN);
+      doc.setLineWidth(0.5);
+      doc.roundedRect(INFO_X, iy, BOX_W, boxH, 2, 2, "FD");
+
+      doc.setFontSize(7.5);
+      doc.setTextColor(...COR_GREEN);
+      doc.text("PREÇO DE ATACADO", INFO_X + 4, iy + 5);
+
+      doc.setFontSize(10);
+      doc.setTextColor(21, 128, 61);
+      linhas.forEach((linha, li) => {
+        linha.forEach(({ txt, x }) => doc.text(txt, x, iy + 10.5 + li * 5.5));
       });
     }
 
     y += CARD_H + 5;
   }
 
-  const nome = `catalogo-cangaco-${dataISO()}.pdf`;
+  const nome = `catalogo-${soAtacado ? "atacado" : "cangaco"}-${dataISO()}.pdf`;
   doc.save(nome);
 }
 
